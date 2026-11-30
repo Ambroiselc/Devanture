@@ -249,6 +249,17 @@
   données `getVueCampagne` dans lib/data.ts) : parcours des prospects, envois par jour (14 j), maquettes ouvertes, réponses,
   intéressés, coûts, recherches Google faites (campagne « Photographes et coachs ») ; lien « Ouvrir » depuis /campagnes.
 - Page « Sites web » (/sites) supprimée le 2/11 (plantait, inutilisée) : maquettes sur /sid, sites clients sur /pedro.
+- Mise à jour du tableau de bord (30/11, demande de Broise : « pas à jour, ça rame ») : la VUE D'ENSEMBLE montre la campagne
+  en cours (`getCampagneEnCours`, contenu partagé `components/vue-campagne.tsx` avec /campagnes/<id>) + intéressés, activité,
+  prochaines tâches, erreurs, site vitrine, budget IA ; `getVueEnsemble` ne lit plus maquettes ouvertes ni démos globales.
+  Plus de fournisseur de boîte mail des prospects (« Boîte : Gmail… », requête DNS par prospect). Prospects : une campagne à
+  la fois (`getProspectsCampagne`, 100 lignes, comptes par la base). Campagnes : comptes par la base, plus de liste d'e-mails.
+  Tâches : 60 affichées. Loïc : encadrés et bouton « Lancer un passage » pour les indépendants (`mode=independants`).
+  Textes « artisan » → « prospect » quand ils valent pour tous. La base ne renvoie que 1 000 lignes par lecture : compter avec
+  `count: "exact", head: true`. Réveil du tableau de bord (Cloud Run éteint après ~15 min) : le Worker devanture-reveil visite
+  /login toutes les 10 min de 5 h à 21 h59 UTC (`REVEIL_TABLEAU`). Ménage : `agents/menage.ts` (workflow menage.yml,
+  « appliquer » en 1re ligne de tests/menage.txt, sinon simulation) : artisans jamais contactés, captures d'écran
+  (341 Mo, inutiles depuis la fin des e-mails avec image), maquettes archivées jamais envoyées.
 - Prochaines tâches (27/10, `lib/prochaines-taches.ts`, `components/prochaines-taches.tsx`) : vue d'ensemble (version courte)
   et page Tâches (complète). Horaires recopiés des `cron` des workflows : les changer ici aussi si un workflow change.
   4/11 : heure affichée = cron + retard habituel de GitHub par créneau (`retards`, médianes observées, 30 à 65 min) ;
