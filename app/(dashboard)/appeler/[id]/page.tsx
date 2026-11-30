@@ -322,7 +322,10 @@ function ScriptInteresse({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
           {indep ? (
             <>
               <Dire aide={services.length ? <>Sur sa maquette, tu as mis : {liste(services)}. Note ce qu&apos;il ajoute ou enlève, ce sera la base de son site.</> : undefined}>
-                Aujourd&apos;hui, quelles {seance === "séance" ? "séances" : "séances"} vous font vivre surtout ?{photographe ? " Mariages, familles, événements… ?" : " Individuel, petits groupes, en ligne… ?"} Et lesquelles vous aimeriez faire plus ?
+                Aujourd&apos;hui, quelles séances vous faites le plus ?{photographe ? " Mariages, familles, événements… ?" : " En individuel, en petits groupes, en ligne… ?"} Et lesquelles vous aimeriez faire plus ?
+              </Dire>
+              <Dire aide="30/11 (Broise) : beaucoup le font à côté d'un autre métier. Ne suppose rien : sa réponse dit s'il veut beaucoup plus de clients ou juste être mieux organisé.">
+                {photographe ? "La photo" : "Le coaching"}, c&apos;est votre activité principale, ou vous le faites à côté d&apos;autre chose ?
               </Dire>
               <Dire>Vos clients vous trouvent comment aujourd&apos;hui : bouche-à-oreille, Instagram, Google… ?</Dire>
               <Dire aide="C'est LE point fort de l'offre pour lui : s'il prend tout par téléphone ou messages, la réservation en ligne lui fait gagner du temps.">
