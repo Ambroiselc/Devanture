@@ -10,6 +10,8 @@ import {
   formatDate, formatDuration, formatEurPrecise, formatNumber, sum, taskStatus, type Tone,
 } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
+import { CIBLE, DEPARTEMENTS_INDEPENDANTS, PLAFOND_RECHERCHES_MOIS, RECHERCHES_PAR_PASSAGE } from "@/agents/lib/cible";
 import type { Task } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Loïc" };
@@ -105,6 +107,19 @@ export default async function LoicPage({ searchParams }: {
   const hasToken = Boolean(process.env.GITHUB_ACTIONS_TOKEN);
   const repo = process.env.GITHUB_REPOSITORY_DEVANTURE || "Ambroiselc/Devanture";
   const communesAuto = settings.communes?.length ? settings.communes : CODES_COMMUNES;
+  // 30/11 (demande de Broise : l'ancien encadré parlait des fiches Google des artisans) : recherches de la campagne
+  // « Photographes et coachs », lues dans recherches_independants (une ligne par ville × métier ou variante).
+  let rech: { departement: string; recherches: number; qualifies: number; fait_le: string }[] = [];
+  if (isSupabaseConfigured && CIBLE === "independants") {
+    const { data } = await (await createClient()).from("recherches_independants")
+      .select("departement, recherches, qualifies, fait_le").order("fait_le", { ascending: false }).range(0, 19999);
+    rech = (data ?? []) as typeof rech;
+  }
+  const rechJour = sum(rech.filter((r) => parisDay(new Date(r.fait_le)) === today).map((r) => r.recherches));
+  const rechMois = sum(rech.filter((r) => parisDay(new Date(r.fait_le)).startsWith(month)).map((r) => r.recherches));
+  const depEnCours = rech[0]?.departement ?? DEPARTEMENTS_INDEPENDANTS[0];
+  const rangDep = DEPARTEMENTS_INDEPENDANTS.indexOf(depEnCours) + 1;
+  const retenusTotal = sum(rech.map((r) => r.qualifies));
 
   return (
     <>
@@ -197,17 +212,42 @@ export default async function LoicPage({ searchParams }: {
           {/* Compteurs */}
           <Panel title="Limites du moment">
             <dl className="px-4 py-3 sm:px-5">
-              <Field label="Fiches Google lues aujourd'hui">
-                <span className="tabular">{googleToday} / {settings.max_google_day}</span>
-              </Field>
-              <Field label="Fiches Google lues ce mois-ci">
-                <span className="tabular">{googleMonth} / {settings.max_google_month}</span>
-              </Field>
-              <Field label="Lancement automatique">
-                {settings.auto_enabled
-                  ? `2 vagues par jour, 7 jours sur 7 (vers 8 h et 14 h) : liste RGE d'abord, Google seulement pour compléter (${settings.metiers.length} métiers × ${communesAuto.length} communes côté Google)`
-                  : "désactivé"}
-              </Field>
+              {CIBLE === "independants" ? (
+                <>
+                  <Field label="Recherches Google aujourd'hui">
+                    <span className="tabular">{rechJour}</span> <span className="text-muted">(≈ {2 * RECHERCHES_PAR_PASSAGE} par jour)</span>
+                  </Field>
+                  <Field label="Recherches Google ce mois-ci">
+                    <span className="tabular">{rechMois} / {PLAFOND_RECHERCHES_MOIS}</span>
+                    <span className="block text-muted">1 recherche = jusqu&apos;à 20 fiches · gratuit jusqu&apos;à 1 000 par mois</span>
+                  </Field>
+                  <Field label="Zone en cours">
+                    Département {depEnCours} <span className="text-muted">({rangDep}<sup>e</sup> sur {DEPARTEMENTS_INDEPENDANTS.length}, toute la France par proximité)</span>
+                  </Field>
+                  <Field label="Déjà cherché">
+                    <span className="tabular">{rech.length}</span> villes × métiers · <span className="tabular">{retenusTotal}</span> indépendants retenus
+                  </Field>
+                  <Field label="Lancement automatique">
+                    {settings.auto_enabled
+                      ? `2 passages par jour, 7 jours sur 7 (vers 7 h 20 et 13 h 20) : photographes et coachs, ${RECHERCHES_PAR_PASSAGE} recherches Google par passage, villes de plus de 8 000 habitants (et recherches variées dans celles de plus de 40 000)`
+                      : "désactivé"}
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label="Fiches Google lues aujourd'hui">
+                    <span className="tabular">{googleToday} / {settings.max_google_day}</span>
+                  </Field>
+                  <Field label="Fiches Google lues ce mois-ci">
+                    <span className="tabular">{googleMonth} / {settings.max_google_month}</span>
+                  </Field>
+                  <Field label="Lancement automatique">
+                    {settings.auto_enabled
+                      ? `2 vagues par jour, 7 jours sur 7 (vers 8 h et 14 h) : liste RGE d'abord, Google seulement pour compléter (${settings.metiers.length} métiers × ${communesAuto.length} communes côté Google)`
+                      : "désactivé"}
+                  </Field>
+                </>
+              )}
             </dl>
           </Panel>
         </div>
