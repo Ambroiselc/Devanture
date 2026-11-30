@@ -85,7 +85,8 @@ export function FilterTabs({ basePath, param, current, options }: {
     <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
       {options.map((o) => {
         const active = o.value === current;
-        const href = o.value ? `${basePath}?${param}=${o.value}` : basePath;
+        // 30/11 : basePath peut déjà porter un paramètre (« /prospects?campagne=… »).
+        const href = o.value ? `${basePath}${basePath.includes("?") ? "&" : "?"}${param}=${o.value}` : basePath;
         return (
           <Link
             key={o.label}

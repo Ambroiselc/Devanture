@@ -1,6 +1,7 @@
 "use server";
 // Actions de la page « Loïc » : enregistrer ses réglages et le lancer.
 // La RLS de Supabase vérifie de son côté que la personne est bien administratrice.
+import { RECHERCHES_PAR_PASSAGE } from "@/agents/lib/cible";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CODES_COMMUNES, METIERS } from "@/agents/lib/metiers";
@@ -82,16 +83,22 @@ export async function launchLoic(formData: FormData) {
     redirect("/loic?erreur=occupe");
   }
 
+  // 30/11 : « Un passage maintenant » pour la campagne Photographes et coachs (même chose que le passage automatique).
+  const independants = formData.get("mode") === "independants";
+  const inputs = independants ? { independants: "true", recherches: String(RECHERCHES_PAR_PASSAGE) } : null;
+
   // « Lancer » : un métier dans une commune. « Tournée » : Loïc choisit lui-même 5 métiers.
   const tournee = formData.get("mode") === "tournee";
   const rge = formData.get("mode") === "rge";
   const metier = String(formData.get("metier") ?? "");
   const commune = String(formData.get("commune") ?? "");
   const limite = entier(formData, "limite", 5, 100);
-  if (!metierIds.includes(metier) || !CODES_COMMUNES.includes(commune) || limite === null) {
-    redirect("/loic?erreur=invalide");
+  if (!inputs) {
+    if (!metierIds.includes(metier) || !CODES_COMMUNES.includes(commune) || limite === null) {
+      redirect("/loic?erreur=invalide");
+    }
+    if (limite % 5 !== 0) redirect("/loic?erreur=cinq");
   }
-  if (limite % 5 !== 0) redirect("/loic?erreur=cinq");
 
   const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/agent-prospection.yml/dispatches`, {
     method: "POST",
@@ -103,7 +110,7 @@ export async function launchLoic(formData: FormData) {
       "User-Agent": "devanture-tableau-de-bord",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ref: "main", inputs: { metier, limite: String(limite), commune, tournee: String(tournee), rge: String(rge) } }),
+    body: JSON.stringify({ ref: "main", inputs: inputs ?? { metier, limite: String(limite), commune, tournee: String(tournee), rge: String(rge) } }),
     cache: "no-store",
   });
   if (!res.ok) {

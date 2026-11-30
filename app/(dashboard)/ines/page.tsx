@@ -213,7 +213,7 @@ export default async function InesPage({ searchParams }: {
         <div className="space-y-6 lg:col-span-3">
           <Panel title={`Réponses à valider (${aValider.length})`}>
             {aValider.length === 0 ? (
-              <EmptyState>Rien à valider. {nom} te prépare ici les réponses qui parlent de prix, de contrat, d&apos;appel, ou aux artisans intéressés.</EmptyState>
+              <EmptyState>Rien à valider. {nom} te prépare ici les réponses qui parlent de prix, de contrat, d&apos;appel, ou aux prospects intéressés.</EmptyState>
             ) : (
               <ul className="divide-y divide-line">
                 {aValider.map((r) => (
@@ -283,8 +283,8 @@ export default async function InesPage({ searchParams }: {
           <Panel title="Ce qu'elle fait seule">
             <ul className="space-y-2 px-4 py-4 text-sm sm:px-5">
               <li><span className="font-medium">Seule :</span> range les absences et le spam ; met les « STOP » sur la liste d&apos;opposition ; répond aux questions simples sur la maquette et aux « pas intéressé » (puis ne les recontacte plus).</li>
-              <li><span className="font-medium">Avec toi :</span> tout ce qui parle de prix, contrat, paiement, appel ou rendez-vous ; les artisans intéressés ; les expéditeurs inconnus ; les pièces jointes ; au-delà de 2 réponses dans une même conversation ou de {settings.auto_reply_max_per_day ?? 20} par jour.</li>
-              <li><span className="font-medium">Envoi :</span> entre 8 h et 20 h, depuis ton adresse Devanture ; le message de l&apos;artisan est cité sous la réponse.</li>
+              <li><span className="font-medium">Avec toi :</span> tout ce qui parle de prix, contrat, paiement, appel ou rendez-vous ; les prospects intéressés ; les expéditeurs inconnus ; les pièces jointes ; au-delà de 2 réponses dans une même conversation ou de {settings.auto_reply_max_per_day ?? 20} par jour.</li>
+              <li><span className="font-medium">Envoi :</span> entre 8 h et 20 h, depuis ton adresse Devanture ; son message est cité sous la réponse.</li>
             </ul>
           </Panel>
 
@@ -340,7 +340,7 @@ export default async function InesPage({ searchParams }: {
             <label className="block text-sm">
               <span className="mb-1 block font-medium">Consignes pour {nom}</span>
               <textarea id="boite-consignes" name="consignes" rows={4} maxLength={1500} defaultValue={settings.instructions ?? ""} className={field}
-                placeholder="Ex. : propose toujours un appel de 10 minutes aux artisans intéressés." />
+                placeholder="Ex. : propose toujours un appel de 10 minutes aux prospects intéressés." />
             </label>
           </div>
           <div className="space-y-4">

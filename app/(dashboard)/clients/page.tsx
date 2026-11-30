@@ -163,7 +163,7 @@ export default async function ClientsPage({ searchParams }: {
     <>
       <PageHeader
         title="Clients"
-        description="Les artisans qui ont payé, de l'accueil à l'abonnement. Les paiements Stripe créent les fiches tout seuls (relève toutes les 2 heures en journée) ; chaque fiche dit quoi faire ensuite."
+        description="Les clients qui ont payé (photographes, coachs, artisans), de l'accueil à l'abonnement. Les paiements Stripe créent les fiches tout seuls (relève toutes les 2 heures en journée) ; chaque fiche dit quoi faire ensuite."
       />
       {notice && <p className={`mb-4 rounded-lg px-4 py-3 text-sm ${erreur ? "bg-[var(--t-danger-bg)] text-[var(--t-danger-fg)]" : "bg-shop-soft text-ink"}`}>{notice}</p>}
 
@@ -185,7 +185,7 @@ export default async function ClientsPage({ searchParams }: {
 
       <Panel title="Fiches clients" className="mb-6">
         {clients.length === 0 ? (
-          <EmptyState>Pas encore de client. Dès qu&apos;un artisan paie, crée sa fiche juste en dessous.</EmptyState>
+          <EmptyState>Pas encore de client. Dès qu&apos;un client paie, crée sa fiche juste en dessous.</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {clients.map((c) => {
@@ -314,7 +314,7 @@ export default async function ClientsPage({ searchParams }: {
       <Panel title="Nouveau client">
         <form action={creerClient} className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5">
           <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">Quel artisan a payé ?</span>
+            <span className="mb-1 block font-medium">Qui a payé ?</span>
             <select name="prospect" required defaultValue="" className={field}>
               <option value="" disabled>Choisir dans la liste</option>
               {candidats.map((p) => (

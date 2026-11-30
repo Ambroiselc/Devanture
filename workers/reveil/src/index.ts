@@ -54,10 +54,22 @@ async function lancer(env: Env, t: Tache): Promise<void> {
   else console.log(`${t.workflow} lancé`);
 }
 
+/**
+ * 30/11 (Broise : « le tableau de bord rame ») : Google Cloud Run éteint le tableau de bord après ~15 min sans visite,
+ * et la première page suivante attend qu'il redémarre (plusieurs secondes). Une petite visite de la page de connexion
+ * toutes les 10 min, de 7 h à 23 h (heure de Paris), le garde éveillé. Gratuit : Cloud Run ne compte que le temps des
+ * requêtes, quelques millisecondes ici.
+ */
+const TABLEAU = "https://devanture-tableau-4hyif2bz7a-ew.a.run.app/login";
+const REVEIL_TABLEAU = "*/10 5-21 * * *"; // UTC (6 h-22 h59 l'hiver à Paris, 7 h-23 h59 l'été)
+
 export default {
   async scheduled(ctrl: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (!env.GITHUB_TOKEN) { console.error("Secret GITHUB_TOKEN manquant"); return; }
     const maintenant = new Date(ctrl.scheduledTime);
+    if (aLHeure(REVEIL_TABLEAU, maintenant)) {
+      ctx.waitUntil(fetch(TABLEAU, { headers: { "User-Agent": "devanture-reveil" } }).then(() => undefined, () => undefined));
+    }
+    if (!env.GITHUB_TOKEN) { console.error("Secret GITHUB_TOKEN manquant"); return; }
     const aLancer = TACHES.filter((t) => aLHeure(t.cron, maintenant));
     if (aLancer.length) ctx.waitUntil(Promise.all(aLancer.map((t) => lancer(env, t))).then(() => undefined));
   },

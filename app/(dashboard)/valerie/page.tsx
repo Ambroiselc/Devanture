@@ -96,7 +96,7 @@ function Brouillon({ e, p, capture, slug }: { e: Email; p: Prospect | undefined;
               </a>
             )}
             {slug && (
-              <a href={`/m/${slug}?apercu=1`} target="_blank" rel="noopener noreferrer" title="Le lien envoyé à l'artisan, visible sans connexion" className="text-sm font-medium text-shop hover:underline">
+              <a href={`/m/${slug}?apercu=1`} target="_blank" rel="noopener noreferrer" title="Le lien envoyé au prospect, visible sans connexion" className="text-sm font-medium text-shop hover:underline">
                 Lien public
               </a>
             )}
@@ -278,7 +278,7 @@ export default async function ValeriePage({ searchParams }: {
       <AutoRefresh active={Boolean(running) || justLaunched} />
       <PageHeader
         title={nom}
-        description={`Ton agente des e-mails. Pour chaque artisan qui a sa maquette (Sid), ${nom} rédige le premier e-mail avec Claude Haiku, en version A ou B pour tester 2 approches. La signature et les mentions obligatoires sont ajoutées automatiquement. Rien ne part sans toi : tu relis, corriges et valides chaque e-mail ici.`}
+        description={`Ton agente des e-mails. Pour chaque prospect qui a sa maquette (Sid), ${nom} rédige le premier e-mail avec Claude Haiku, en version A ou C pour comparer 2 approches. La signature et les mentions obligatoires sont ajoutées automatiquement. Coco relit tout avant l'envoi (pilote automatique) ; une relance part 7 jours après (6 pour les artisans).`}
       >
         <div><Badge tone={state.tone}>{state.label}</Badge></div>
       </PageHeader>
@@ -372,7 +372,7 @@ export default async function ValeriePage({ searchParams }: {
             <Panel title="Maquettes ouvertes">
               <p className="px-4 pt-3 text-sm sm:px-5">
                 <span className="tabular font-semibold">{formatNumber(nbOuvertes)}</span> maquette(s) ouverte(s)
-                {contactes > 0 && <> pour <span className="tabular font-semibold">{formatNumber(contactes)}</span> artisans contactés</>}
+                {contactes > 0 && <> pour <span className="tabular font-semibold">{formatNumber(contactes)}</span> prospects contactés</>}
                 {contactes > 0 && nbOuvertes > 0 && <span className="text-muted"> ({Math.round((nbOuvertes / contactes) * 100)} %)</span>}.
               </p>
               {ouvertes.length > 0 ? (
@@ -385,7 +385,7 @@ export default async function ValeriePage({ searchParams }: {
                 <p className="px-4 pb-3 pt-1 text-sm text-muted sm:px-5">Aucune pour l&apos;instant.</p>
               )}
               <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
-                Comptée quand l&apos;artisan reste au moins 1,5 seconde sur sa maquette (les robots des messageries ne comptent pas) ; depuis le 5/11, la durée de chaque ouverture est mesurée (temps passé onglet visible).
+                Comptée quand le prospect reste au moins 1,5 seconde sur sa maquette (les robots des messageries ne comptent pas) ; depuis le 5/11, la durée de chaque ouverture est mesurée (temps passé onglet visible).
                 Sans cookie ni suivi des personnes. Comptage depuis le 30/10 : les ouvertures d&apos;avant ne sont pas connues.
                 Une relance part 6 jours après le premier e-mail (7 pour les photographes et coachs), à valider ici comme les autres. Au plus 25 par jour de chaque sorte : relances d'artisans, relances des photographes et coachs, premiers e-mails.
               </p>

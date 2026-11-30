@@ -91,7 +91,7 @@ export default async function SidPage({ searchParams }: {
       <AutoRefresh active={Boolean(running) || justLaunched} />
       <PageHeader
         title={NOM}
-        description={`Ton agent des maquettes. Pour chaque prospect qualifié par Loïc, ${NOM} rédige avec Claude Haiku une maquette de site au style sobre et pro, à partir de ce qu'on sait vraiment de l'artisan. Il n'invente rien : téléphone, horaires, photos, avis et prix restent « à compléter ». Rien n'est envoyé ni mis en ligne.`}
+        description={`Ton agent des maquettes. Pour chaque prospect qualifié par Loïc, ${NOM} rédige avec Claude Haiku une maquette de site, à partir de ce qu'on sait vraiment de lui : pour les photographes et les coachs, 4 palettes × 4 mises en page, avec des photos d'illustration de sa spécialité et la réservation en ligne. Il n'invente rien (ni prix, ni avis, ni chiffre). Rien n'est envoyé ni mis en ligne.`}
       >
         <div><Badge tone={state.tone}>{state.label}</Badge></div>
       </PageHeader>
@@ -182,7 +182,7 @@ export default async function SidPage({ searchParams }: {
                           <a href={`/demo/${w.id}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-shop hover:underline">Voir</a>
                         ) : null}
                         {Boolean(w.content) && w.slug && (
-                          <a href={`/m/${w.content && w.slug}?apercu=1`} target="_blank" rel="noopener noreferrer" title="Le lien envoyé à l'artisan, visible sans connexion" className="text-sm font-medium text-shop hover:underline">Lien public</a>
+                          <a href={`/m/${w.content && w.slug}?apercu=1`} target="_blank" rel="noopener noreferrer" title="Le lien envoyé au prospect, visible sans connexion" className="text-sm font-medium text-shop hover:underline">Lien public</a>
                         )}
                       </div>
                     </li>

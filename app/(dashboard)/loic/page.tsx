@@ -126,7 +126,9 @@ export default async function LoicPage({ searchParams }: {
       <AutoRefresh active={Boolean(running) || justLaunched} />
       <PageHeader
         title={nom}
-        description={`Ton agent de prospection. ${nom} cherche d'abord les artisans du bâtiment dans la liste officielle RGE de l'ADEME (gratuite, e-mail souvent fourni) : la métropole lilloise, puis tout seul le reste du Nord, le Pas-de-Calais et les départements suivants quand elle est épuisée. Google complète si besoin. Il visite leur site, trouve leur e-mail et les note. Il n'envoie rien à personne : il prépare la liste des Prospects.`}
+        description={CIBLE === "independants"
+          ? `Ton agent de prospection. ${nom} cherche les photographes et les coachs sur Google, ville par ville, dans toute la France en commençant par le Nord. Il garde ceux qui ont un site sans réservation en ligne ni tarifs, moins de 30 avis Google et un e-mail trouvable, et il écarte les clubs, associations, collectivités et agences. Il n'envoie rien à personne : Sid fait ensuite leur maquette et Valérie leur e-mail.`
+          : `Ton agent de prospection. ${nom} cherche d'abord les artisans du bâtiment dans la liste officielle RGE de l'ADEME (gratuite, e-mail souvent fourni) : la métropole lilloise, puis tout seul le reste du Nord, le Pas-de-Calais et les départements suivants quand elle est épuisée. Google complète si besoin. Il visite leur site, trouve leur e-mail et les note. Il n'envoie rien à personne : il prépare la liste des Prospects.`}
       >
         <div><Badge tone={state.tone}>{state.label}</Badge></div>
       </PageHeader>
@@ -144,12 +146,17 @@ export default async function LoicPage({ searchParams }: {
 
       {/* Chiffres clés */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
+        {(CIBLE === "independants" ? [
+          { label: "Indépendants retenus", value: formatNumber(retenusTotal), hint: "photographes et coachs, depuis le 26/11" },
+          { label: "Villes × métiers cherchés", value: formatNumber(rech.length), hint: `département en cours : ${depEnCours}` },
+          { label: "Recherches Google ce mois-ci", value: `${rechMois} / ${PLAFOND_RECHERCHES_MOIS}`, hint: "1 recherche = jusqu'à 20 fiches" },
+          { label: "Coût IA ce mois-ci", value: formatEurPrecise(costMonth), hint: "Loïc n'utilise presque pas l'IA" },
+        ] : [
           { label: "Prospects retenus", value: formatNumber(nbRetenus), hint: `${formatNumber(nbTrouves)} examinés au total` },
           { label: "Avec un e-mail", value: nbRetenus ? `${Math.round((100 * withEmail) / nbRetenus)} %` : "—", hint: `${formatNumber(withEmail)} prospects joignables` },
           { label: "Qualifiés", value: formatNumber(qualified), hint: `score ≥ ${settings.score_qualified} et e-mail` },
           { label: "Coût IA ce mois-ci", value: formatEurPrecise(costMonth), hint: "notes par Claude Haiku" },
-        ].map((k) => (
+        ]).map((k) => (
           <div key={k.label} className="rounded-xl border border-line bg-surface px-4 py-3">
             <p className="text-sm text-muted">{k.label}</p>
             <p className="tabular font-display text-2xl font-semibold">{k.value}</p>
@@ -161,7 +168,20 @@ export default async function LoicPage({ searchParams }: {
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-2">
           {/* Lancement */}
-          <Panel title={`Lancer ${nom}`}>
+          {CIBLE === "independants" && (
+            <Panel title={`Lancer ${nom} maintenant`}>
+              <form action={launchLoic} className="space-y-3 px-4 py-4 sm:px-5">
+                <p className="text-sm text-muted">
+                  Un passage de plus, comme ceux de 7 h 17 et 13 h 17 : {RECHERCHES_PAR_PASSAGE} recherches Google dans les prochaines villes, puis Sid et Valérie.
+                  Inutile en temps normal : les deux passages automatiques suffisent.
+                </p>
+                <button type="submit" name="mode" value="independants" className={button} disabled={!settings.enabled || Boolean(running)}>
+                  {running ? `${nom} travaille…` : "Lancer un passage (photographes et coachs)"}
+                </button>
+              </form>
+            </Panel>
+          )}
+          <Panel title={CIBLE === "independants" ? "Ancienne cible : artisans (à la main)" : `Lancer ${nom}`}>
             <form action={launchLoic} className="space-y-4 px-4 py-4 sm:px-5">
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Métier</span>

@@ -323,6 +323,39 @@ export async function getEmailsEnvoyes(limite = 300): Promise<DashboardData["ema
   return (data ?? []).map((e) => ({ ...e, body: "" })) as unknown as DashboardData["emails"];
 }
 
+/**
+ * 30/11 (demande de Broise : tableau de bord plus léger) : les prospects d'UNE campagne (ou de toutes), par statut,
+ * les plus récemment modifiés d'abord, colonnes utiles seulement ; comptes par statut faits par la base.
+ */
+export async function getProspectsCampagne(campagne: string | null, statut: ProspectStatus | undefined, limite = 150): Promise<{
+  liste: Prospect[]; parStatut: Record<string, number>; total: number; maquettes: Set<string>;
+} | null> {
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  const statuts: ProspectStatus[] = ["nouveau", "qualifie", "demo_prete", "contacte", "interesse", "client", "refuse", "ecarte"];
+  const base = () => {
+    const q = supabase.from("prospects").select("id", { count: "exact", head: true });
+    return campagne ? q.eq("campaign_id", campagne) : q;
+  };
+  let q = supabase.from("prospects")
+    .select("id, name, category, city, email, email_source, current_website, has_website, website_quality, score, score_reason, notes, status, campaign_id, is_demo, created_at, updated_at")
+    .order("updated_at", { ascending: false }).limit(limite);
+  if (campagne) q = q.eq("campaign_id", campagne);
+  if (statut) q = q.eq("status", statut);
+  const [liste, total, ...n] = await Promise.all([q, base(), ...statuts.map((st) => base().eq("status", st))]);
+  if (liste.error) return null;
+  const ids = (liste.data ?? []).map((p) => p.id as string);
+  const { data: w } = ids.length
+    ? await supabase.from("websites").select("prospect_id").eq("kind", "demo").neq("status", "archive").in("prospect_id", ids)
+    : { data: [] };
+  return {
+    liste: (liste.data ?? []) as unknown as Prospect[],
+    total: total.count ?? 0,
+    parStatut: Object.fromEntries(statuts.map((st, i) => [st, n[i].count ?? 0])),
+    maquettes: new Set((w ?? []).map((x) => x.prospect_id as string)),
+  };
+}
+
 /** Les prospects d'un statut (ou tous), les mieux notés d'abord, lus directement dans la base. */
 export async function getProspectsFiltres(statut: ProspectStatus | undefined, limite = 300): Promise<Prospect[] | null> {
   if (!isSupabaseConfigured) return null;

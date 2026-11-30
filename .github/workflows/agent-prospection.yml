@@ -42,7 +42,7 @@ on:
         type: boolean
         default: false
       independants:
-        description: "Nouvelle cible (26/11) : photographes et coachs du Nord et du Pas-de-Calais (recherche Google par lot)"
+        description: "Nouvelle cible (26/11) : photographes et coachs de toute la France, par proximité (recherche Google par lot)"
         type: boolean
         default: false
       recherches:

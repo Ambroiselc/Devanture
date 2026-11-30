@@ -68,7 +68,7 @@ export default async function AppelerPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="À appeler"
-        description="Les artisans qui ont ouvert leur maquette 2 fois ou plus, ou 45 s au total, et dont on a le numéro, une fois leur relance par e-mail partie. Du plus intéressé au moins intéressé : appelle-les dans l'ordre. Chaque fiche a un script d'appel préparé pour l'artisan." />
+        description="Les prospects (photographes, coachs, artisans) qui ont ouvert leur maquette 2 fois ou plus, ou 45 s au total, et dont on a le numéro, une fois leur relance par e-mail partie. Du plus intéressé au moins intéressé : appelle-les dans l'ordre. Chaque fiche a un script d'appel préparé pour la personne ; ceux qui t'ont déjà écrit ont un script « chaud »." />
       {erreur && <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm">Lecture impossible : {erreur}</p>}
       {rouverts.length > 0 && (
         <Panel title={`Ont rouvert leur maquette après ton appel (${rouverts.length})`}>

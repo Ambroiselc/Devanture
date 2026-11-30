@@ -1,14 +1,33 @@
-// Page « Campagnes » : chaque campagne de prospection, son budget et ses e-mails.
+// Page « Campagnes » : chaque campagne de prospection, ses chiffres et son budget.
+// 30/11 (demande de Broise : plus léger) : comptes faits par la base, plus de liste des e-mails préparés.
 import type { Metadata } from "next";
 import { Badge, DemoTag, EmptyState, PageHeader } from "@/components/ui";
 import Link from "@/components/lien";
 import { getData } from "@/lib/data";
-import { campaignStatus, emailStatus, formatDay, formatEur, sum } from "@/lib/format";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
+import { campaignStatus, formatDay, formatEur, sum } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Campagnes" };
 
 export default async function CampaignsPage() {
-  const { campaigns, prospects, websites, emails, costs } = await getData("campaigns", "prospects", "websites", "emails", "costs");
+  const { campaigns, costs } = await getData("campaigns", "costs");
+  // Comptes par campagne, faits par la base (justes même avec des milliers de lignes).
+  const comptes = new Map<string, { prospects: number; contactes: number; attente: number; relances: number; clients: number }>();
+  if (isSupabaseConfigured) {
+    const sb = await createClient();
+    const n = (r: { count: number | null }) => r.count ?? 0;
+    await Promise.all(campaigns.map(async (c) => {
+      const [pr, co, at, re, cl] = await Promise.all([
+        sb.from("prospects").select("id", { count: "exact", head: true }).eq("campaign_id", c.id),
+        sb.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).not("sent_at", "is", null).is("relance_de", null),
+        sb.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "valide").is("relance_de", null),
+        sb.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "valide").not("relance_de", "is", null),
+        sb.from("prospects").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("status", "client"),
+      ]);
+      comptes.set(c.id, { prospects: n(pr), contactes: n(co), attente: n(at), relances: n(re), clients: n(cl) });
+    }));
+  }
 
   return (
     <>
@@ -22,19 +41,16 @@ export default async function CampaignsPage() {
 
       <div className="space-y-5">
         {campaigns.map((c) => {
-          const cp = prospects.filter((p) => p.campaign_id === c.id);
-          const ids = new Set(cp.map((p) => p.id));
-          const demos = websites.filter((w) => w.kind === "demo" && ids.has(w.prospect_id)).length;
-          const cEmails = emails.filter((e) => e.campaign_id === c.id);
-          const clients = cp.filter((p) => p.status === "client").length;
+          const k = comptes.get(c.id) ?? { prospects: 0, contactes: 0, attente: 0, relances: 0, clients: 0 };
           const spent = sum(costs.filter((k) => k.campaign_id === c.id).map((k) => k.amount_eur));
           const ratio = c.budget_eur ? Math.min(1, spent / c.budget_eur) : 0;
 
           const stats = [
-            { label: "prospects", value: cp.length },
-            { label: "démos", value: demos },
-            { label: "e-mails préparés", value: cEmails.length },
-            { label: "clients", value: clients },
+            { label: "prospects", value: k.prospects },
+            { label: "contactés", value: k.contactes },
+            { label: "premiers e-mails prêts", value: k.attente },
+            { label: "relances prêtes", value: k.relances },
+            { label: "clients", value: k.clients },
           ];
 
           return (
@@ -59,7 +75,7 @@ export default async function CampaignsPage() {
               </div>
 
               <div className="grid gap-5 px-4 py-4 sm:px-5 md:grid-cols-[1fr_16rem]">
-                <dl className="grid grid-cols-4 gap-2">
+                <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {stats.map((s) => (
                     <div key={s.label}>
                       <dd className="tabular font-display text-2xl font-semibold">{s.value}</dd>
@@ -80,25 +96,6 @@ export default async function CampaignsPage() {
                 </div>
               </div>
 
-              {cEmails.length > 0 && (
-                <details className="group border-t border-line">
-                  <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-shop sm:px-5">
-                    <span className="group-open:hidden">Voir les {cEmails.length} e-mails préparés</span>
-                    <span className="hidden group-open:inline">Masquer les e-mails</span>
-                  </summary>
-                  <ul className="divide-y divide-line border-t border-line">
-                    {cEmails.map((e) => (
-                      <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm sm:px-5">
-                        <div className="min-w-0">
-                          <p className="font-medium">{e.subject}</p>
-                          {e.body && <p className="truncate text-muted">{e.body}</p>}
-                        </div>
-                        <Badge tone={emailStatus[e.status].tone}>{emailStatus[e.status].label}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
             </article>
           );
         })}

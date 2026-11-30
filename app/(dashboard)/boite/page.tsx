@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Boîte mail" };
 
 type Dossier = "recus" | "envoyes" | "brouillons" | "autres";
 const DOSSIERS: { id: Dossier; nom: string; aide: string }[] = [
-  { id: "recus", nom: "Reçus", aide: "Les e-mails des artisans" },
+  { id: "recus", nom: "Reçus", aide: "Les e-mails des prospects et des clients" },
   { id: "envoyes", nom: "Envoyés", aide: "Prospection et réponses" },
   { id: "brouillons", nom: "Brouillons", aide: "Réponses d'Inès à valider" },
   { id: "autres", nom: "Spam et absences", aide: "Rangés par Inès" },
@@ -393,7 +393,7 @@ export default async function BoitePage({ searchParams }: {
                   </details>
                 </form>
               ) : (
-                <p className="border-t border-line px-4 py-4 text-sm text-muted sm:px-6">Pas encore de réponse de l&apos;artisan.</p>
+                <p className="border-t border-line px-4 py-4 text-sm text-muted sm:px-6">Pas encore de réponse.</p>
               )}
             </article>
           )}

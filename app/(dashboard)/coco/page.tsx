@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Coco" };
 const notices: Record<string, { tone: "success" | "danger" | "warning"; text: string }> = {
   enregistre: { tone: "success", text: "Réglages de Coco enregistrés." },
   valide: { tone: "success", text: "E-mail validé : il partira dans le quota, comme les autres." },
-  rejete: { tone: "success", text: "E-mail rejeté. Valérie pourra en rédiger un autre pour cet artisan." },
+  rejete: { tone: "success", text: "E-mail rejeté. Valérie pourra en rédiger un autre pour ce prospect." },
   reecrire: { tone: "success", text: "Renvoyé à Valérie : elle réécrira l'e-mail en tenant compte de la remarque de Coco (au prochain passage de Loïc, le matin ou en début d'après-midi)." },
   refaire: { tone: "success", text: "Renvoyé à Sid : il refait la maquette au prochain passage de Loïc, puis Valérie écrit un nouvel e-mail et Coco le relit." },
   ecarter: { tone: "success", text: "Artisan écarté : il ne recevra aucun e-mail." },
@@ -131,7 +131,7 @@ export default async function CocoPage({ searchParams }: { searchParams: Promise
           { label: "Gardés pour toi", value: formatNumber(gardes.length), hint: "plus aucun depuis le 17/11 : elle règle tout" },
           { label: "À relire", value: formatNumber(aRelire), hint: "au prochain passage de Valérie" },
           { label: "Validés aujourd'hui", value: formatNumber((c.coco_ok ?? 0) + (c.coco_corriges ?? 0)), hint: `dont ${formatNumber(c.coco_corriges ?? 0)} corrigé(s), au dernier bilan` },
-          { label: "Réponses d'artisans", value: formatNumber(c.reponses_total ?? 0), hint: `${formatNumber(c.reponses_aujourdhui ?? 0)} aujourd'hui, au dernier bilan` },
+          { label: "Réponses de prospects", value: formatNumber(c.reponses_total ?? 0), hint: `${formatNumber(c.reponses_aujourdhui ?? 0)} aujourd'hui, au dernier bilan` },
         ].map((k) => (
           <div key={k.label} className="rounded-xl border border-line bg-surface px-4 py-3">
             <p className="text-sm text-muted">{k.label}</p>
@@ -186,7 +186,7 @@ export default async function CocoPage({ searchParams }: { searchParams: Promise
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Tes consignes pour Coco</span>
                 <textarea name="consignes" defaultValue={consignes} rows={4} maxLength={1500} className={field}
-                  placeholder="Ex. : garde pour moi tout artisan qui a déjà un site correct ; sois stricte sur l'objet." />
+                  placeholder="Ex. : garde pour moi tout prospect qui a déjà un site correct ; sois stricte sur l'objet." />
               </label>
               <button type="submit" className={button}>Enregistrer</button>
             </form>
@@ -229,7 +229,7 @@ export default async function CocoPage({ searchParams }: { searchParams: Promise
                       <p className="text-sm text-muted">
                         D&apos;après Coco, c&apos;est {e.coco_cause === "email" ? "l'e-mail qui est à revoir (Valérie)"
                           : e.coco_cause === "maquette" ? `la maquette qui ne correspond pas (Sid)${e.coco_metier ? `. Bon métier : ${e.coco_metier}` : ""}`
-                          : "l'artisan qui n'est pas une cible"}.
+                          : "le prospect qui n'est pas une cible"}.
                       </p>
                     )}
                     <form action={deciderEmailGarde} className="flex flex-wrap items-center gap-2">
@@ -254,7 +254,7 @@ export default async function CocoPage({ searchParams }: { searchParams: Promise
                         </button>
                       </span>
                       <button type="submit" name="action" value="ecarter" className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[var(--t-danger-fg)] hover:bg-[var(--t-danger-bg)]">
-                        Écarter l&apos;artisan
+                        Écarter le prospect
                       </button>
                       <Link href={`/valerie?vers=email-${e.id}`} className="px-1 py-1.5 text-sm font-medium text-shop hover:underline">
                         Corriger moi-même

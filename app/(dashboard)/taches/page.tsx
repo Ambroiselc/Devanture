@@ -34,9 +34,11 @@ export default async function TasksPage({ searchParams }: {
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
   const current = statut && statut in taskStatus ? (statut as TaskStatus) : undefined;
 
-  const list = tasks
+  // 30/11 (tableau de bord plus léger) : 60 tâches affichées au plus (+ celle visée par le lien ?tache=).
+  const toutes = tasks
     .filter((t) => !current || t.status === current)
     .sort((a, b) => (b.started_at ?? b.scheduled_at).localeCompare(a.started_at ?? a.scheduled_at));
+  const list = [...toutes.slice(0, 60), ...toutes.slice(60).filter((t) => t.id === tache)];
 
   const costOf = (taskId: string) => sum(costs.filter((c) => c.task_id === taskId).map((c) => c.amount_eur));
   const eventsOf = (taskId: string) =>

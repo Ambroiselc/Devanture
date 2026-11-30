@@ -1,23 +1,15 @@
 // Page « Prospects » : les commerces repérés et leur avancement.
+// 30/11 (demande de Broise : tableau de bord plus léger) : une campagne à la fois (la campagne en cours par défaut),
+// 150 prospects au plus (les plus récemment modifiés), comptes par statut faits par la base.
 import type { Metadata } from "next";
 import { Badge, DemoTag, EmptyState, FilterTabs, PageHeader, Panel } from "@/components/ui";
-import { getComptesProspects, getData, getProspectsFiltres } from "@/lib/data";
+import { getCampagneEnCours, getData, getProspectsCampagne } from "@/lib/data";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
 import { formatDate, prospectStatus, websiteQuality } from "@/lib/format";
 import type { Prospect, ProspectStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Prospects" };
-
-function Score({ value }: { value: number | null }) {
-  if (value === null) return <span className="text-muted">—</span>;
-  return (
-    <span className="inline-flex items-center gap-2" title={`Score d'intérêt : ${value}/100`}>
-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-paper">
-        <span className="block h-full rounded-full bg-shop" style={{ width: `${value}%` }} />
-      </span>
-      <span className="tabular text-sm">{value}</span>
-    </span>
-  );
-}
 
 /** Site actuel : qualité estimée par l'agent, sinon simple oui/non. */
 function SiteActuel({ p }: { p: Prospect }) {
@@ -40,45 +32,55 @@ function Contact({ p }: { p: Prospect }) {
 }
 
 export default async function ProspectsPage({ searchParams }: {
-  searchParams: Promise<{ statut?: string }>;
+  searchParams: Promise<{ statut?: string; campagne?: string }>;
 }) {
-  const { statut } = await searchParams;
+  const { statut, campagne: campagneParam } = await searchParams;
   const current = statut && statut in prospectStatus ? (statut as ProspectStatus) : undefined;
-  // Les prospects du filtre sont lus directement dans la base (les 300 mieux notés), et les compteurs sont
-  // calculés par la base : justes même avec des milliers de prospects. En mode démo : données fictives.
-  const [{ prospects, campaigns, websites }, comptes, filtres] =
-    await Promise.all([getData("prospects", "campaigns", "websites"), getComptesProspects(), getProspectsFiltres(current)]);
 
-  const list = filtres ?? prospects
-    .filter((p) => !current || p.status === current)
-    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  const campaignName = new Map(campaigns.map((c) => [c.id, c.name]));
-  const siteCount = (id: string) => websites.filter((w) => w.prospect_id === id).length;
+  // Campagnes (onglets du haut) et campagne choisie : celle de l'adresse, sinon la campagne en cours.
+  let campagnes: { id: string; name: string }[] = [];
+  if (isSupabaseConfigured) {
+    const { data } = await (await createClient()).from("campaigns").select("id, name").order("started_at", { ascending: false, nullsFirst: false });
+    campagnes = (data ?? []) as { id: string; name: string }[];
+  }
+  const enCours = await getCampagneEnCours();
+  const campagne = campagneParam === "toutes" ? null
+    : campagnes.find((c) => c.id === campagneParam)?.id ?? enCours?.id ?? null;
+  const vue = await getProspectsCampagne(campagne, current);
 
-  // Part des prospects trouvés par l'agent (hors écartés) pour lesquels on a un e-mail :
-  // c'est l'indicateur clé de la phase 2.
-  const parAgentListe = prospects.filter((p) => (p.siret || p.google_place_id) && p.status !== "ecarte");
-  const parAgent = { length: comptes?.parAgent ?? parAgentListe.length };
-  const avecEmail = comptes?.parAgentAvecEmail ?? parAgentListe.filter((p) => p.email).length;
+  // Mode démo : données fictives.
+  const demo = vue ? null : await getData("prospects", "campaigns", "websites");
+  const list = vue?.liste ?? (demo?.prospects ?? []).filter((p) => !current || p.status === current);
+  const parStatut = vue?.parStatut ?? Object.fromEntries((Object.keys(prospectStatus) as ProspectStatus[]).map((st) => [st, (demo?.prospects ?? []).filter((p) => p.status === st).length]));
+  const total = vue?.total ?? demo?.prospects.length ?? 0;
+  const campaignName = new Map([...campagnes, ...(demo?.campaigns ?? [])].map((c) => [c.id, c.name]));
+  const aMaquette = (id: string) => vue ? vue.maquettes.has(id) : (demo?.websites ?? []).some((w) => w.prospect_id === id);
 
+  const base = `/prospects?campagne=${campagne ?? "toutes"}`;
   const tabs = [
-    { value: undefined, label: "Tous", count: comptes?.total ?? prospects.length },
+    { value: undefined, label: "Tous", count: total },
     ...(Object.keys(prospectStatus) as ProspectStatus[]).map((s) => ({
-      value: s, label: prospectStatus[s].label, count: comptes?.parStatut[s] ?? prospects.filter((p) => p.status === s).length,
+      value: s, label: prospectStatus[s].label, count: parStatut[s] ?? 0,
     })).filter((t) => t.count > 0 || t.value === current),
   ];
 
   return (
     <>
-      <PageHeader title="Prospects" description="Les commerces repérés, classés par score d'intérêt. Le score estime à quel point un site leur serait utile." />
-      {parAgent.length > 0 && (
-        <p className="mb-4 text-sm text-muted">
-          Trouvés par l&apos;agent : <span className="tabular font-medium text-ink">{parAgent.length}</span> prospects retenus, dont{" "}
-          <span className="tabular font-medium text-ink">{avecEmail}</span> avec un e-mail (
-          <span className="tabular font-medium text-ink">{Math.round((100 * avecEmail) / parAgent.length)} %</span>).
-        </p>
+      <PageHeader title="Prospects" description="Les commerces repérés par Loïc, une campagne à la fois : les 150 derniers modifiés pour le filtre choisi." />
+      {campagnes.length > 0 && (
+        <nav aria-label="Campagnes" className="mb-3 flex flex-wrap gap-2 text-sm">
+          {[...campagnes, { id: "toutes", name: "Toutes les campagnes" }].map((c) => {
+            const actif = (c.id === "toutes" && campagne === null) || c.id === campagne;
+            return (
+              <a key={c.id} href={`/prospects?campagne=${c.id}`}
+                className={`rounded-lg border px-3 py-1.5 ${actif ? "border-shop bg-shop-soft font-medium" : "border-line bg-surface hover:border-shop"}`}>
+                {c.name}{c.id === enCours?.id ? " · en cours" : ""}
+              </a>
+            );
+          })}
+        </nav>
       )}
-      <FilterTabs basePath="/prospects" param="statut" current={current} options={tabs} />
+      <FilterTabs basePath={base} param="statut" current={current} options={tabs} />
 
       <Panel>
         {list.length === 0 ? (
@@ -94,9 +96,8 @@ export default async function ProspectsPage({ searchParams }: {
                     <th className="px-3 py-3 font-medium">Ville</th>
                     <th className="px-3 py-3 font-medium">Site actuel</th>
                     <th className="px-3 py-3 font-medium">E-mail</th>
-                    <th className="px-3 py-3 font-medium">Score</th>
                     <th className="px-3 py-3 font-medium">Statut</th>
-                    <th className="px-5 py-3 font-medium">Ajouté le</th>
+                    <th className="px-5 py-3 font-medium">Modifié le</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -106,24 +107,20 @@ export default async function ProspectsPage({ searchParams }: {
                         <p className="font-medium">{p.name}<DemoTag show={p.is_demo} /></p>
                         <p className="text-muted">
                           {p.category ?? "Catégorie inconnue"}
-                          {p.campaign_id && <> · {campaignName.get(p.campaign_id)}</>}
+                          {!campagne && p.campaign_id && <> · {campaignName.get(p.campaign_id)}</>}
                         </p>
                         {p.score_reason && <p className="mt-1 text-muted">{p.score_reason}</p>}
-                        {p.notes && <p className="mt-1 text-muted italic">{p.notes}</p>}
                       </td>
                       <td className="px-3 py-3">{p.city ?? "—"}</td>
                       <td className="px-3 py-3">
                         <SiteActuel p={p} />
-                        {siteCount(p.id) > 0 && (
-                          <p className="text-xs text-muted">{siteCount(p.id)} site(s) Devanture</p>
-                        )}
+                        {aMaquette(p.id) && <p className="text-xs text-muted">maquette Devanture</p>}
                       </td>
                       <td className="max-w-56 px-3 py-3"><Contact p={p} /></td>
-                      <td className="px-3 py-3"><Score value={p.score} /></td>
                       <td className="px-3 py-3">
                         <Badge tone={prospectStatus[p.status].tone}>{prospectStatus[p.status].label}</Badge>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-muted">{formatDate(p.created_at)}</td>
+                      <td className="whitespace-nowrap px-5 py-3 text-muted">{formatDate((p as Prospect & { updated_at?: string }).updated_at ?? p.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -140,10 +137,6 @@ export default async function ProspectsPage({ searchParams }: {
                       <p className="text-sm text-muted">{p.category} · {p.city}</p>
                     </div>
                     <Badge tone={prospectStatus[p.status].tone}>{prospectStatus[p.status].label}</Badge>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <Score value={p.score} />
-                    <span className="text-muted"><SiteActuel p={p} /></span>
                   </div>
                   <p className="text-sm"><Contact p={p} /></p>
                   {p.score_reason && <p className="text-sm text-muted">{p.score_reason}</p>}
