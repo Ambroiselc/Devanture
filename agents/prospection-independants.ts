@@ -20,8 +20,37 @@ import { AVIS_MAX, METIERS_INDEPENDANTS, nEstPasIndependant, PRIX, RECHERCHE_MET
 
 const { values: args } = parseArgs({ options: { recherches: { type: "string", default: "15" } } });
 
-/** Départements parcourus, dans l'ordre. */
-const DEPARTEMENTS = ["59", "62", "80", "02", "60"];
+/**
+ * Départements parcourus, dans l'ordre. 30/11 (demande de Broise : la zone du Nord s'épuisait en une semaine) : toute la
+ * France métropolitaine, par proximité : Hauts-de-France, Île-de-France, Grand Est, Normandie, Centre, Bourgogne-Franche-Comté,
+ * Pays de la Loire, Bretagne, Nouvelle-Aquitaine, Auvergne-Rhône-Alpes, Occitanie, Provence-Alpes-Côte d'Azur, Corse.
+ */
+const DEPARTEMENTS = [
+  "59", "62", "80", "02", "60",
+  "75", "92", "93", "94", "95", "78", "91", "77",
+  "08", "51", "10", "52", "55", "54", "57", "88", "67", "68",
+  "76", "27", "14", "61", "50",
+  "28", "45", "41", "37", "18", "36",
+  "89", "21", "58", "71", "70", "25", "39", "90",
+  "72", "53", "49", "44", "85",
+  "35", "22", "29", "56",
+  "86", "79", "17", "16", "87", "23", "19", "24", "33", "47", "40", "64",
+  "03", "63", "15", "43", "42", "69", "01", "71", "38", "26", "07", "73", "74",
+  "46", "12", "48", "30", "34", "11", "66", "09", "31", "32", "65", "81", "82",
+  "13", "83", "84", "04", "05", "06",
+  "2A", "2B",
+].filter((d, i, t) => t.indexOf(d) === i);
+
+/**
+ * Recherches en plus dans les villes d'au moins 40 000 habitants (30/11, demande de Broise) : « photographe » ne renvoie
+ * que les 20 à 60 premiers ; ces variantes trouvent d'autres indépendants dans la même ville. Une page chacune.
+ * Notées dans recherches_independants avec le métier « Photographe · <texte> » (la recherche de base garde « Photographe »).
+ */
+const VARIANTES: Record<MetierIndep, string[]> = {
+  "Photographe": ["photographe mariage", "photographe famille naissance", "photographe portrait", "photographe événementiel"],
+  "Coach sportif": ["coach sportif à domicile", "professeur de yoga", "coach pilates", "coach running"],
+};
+const POPULATION_VARIANTES = 40_000;
 /** Communes d'au moins ce nombre d'habitants (les plus peuplées d'abord). */
 const POPULATION_MIN = 8000;
 /** Plafond mensuel de recherches (1 000 gratuites chez Google, on garde une marge). */
@@ -170,16 +199,20 @@ async function main() {
     dehors: for (const dep of DEPARTEMENTS) {
       const communes = await communesDuDepartement(dep);
       for (const c of communes) {
-        for (const metier of METIERS_INDEPENDANTS as readonly MetierIndep[]) {
-          if (faits.has(cle(metier, dep, c.nom))) continue;
+        for (const [metier, texte, base] of (METIERS_INDEPENDANTS as readonly MetierIndep[]).flatMap((m) => [
+          [m, RECHERCHE_METIER[m], true] as const,
+          ...(c.population >= POPULATION_VARIANTES ? VARIANTES[m].map((v) => [m, v, false] as const) : []),
+        ])) {
+          const nomRecherche = base ? metier : `${metier} · ${texte}`;
+          if (faits.has(cle(nomRecherche, dep, c.nom))) continue;
           if (bilan.recherches >= budget) { bilan.arret = `Budget de ${budget} recherche(s) atteint.`; break dehors; }
-          faits.add(cle(metier, dep, c.nom));
-          bilan.couples.push(`${metier} · ${c.nom}`);
+          faits.add(cle(nomRecherche, dep, c.nom));
+          bilan.couples.push(`${nomRecherche} · ${c.nom}`);
           const avant = { recherches: bilan.recherches, fiches: bilan.fiches, qualifies: bilan.qualifies };
           let token: string | undefined;
-          for (let page = 0; page < pagesPour(c.population) && bilan.recherches < budget; page++) {
+          for (let page = 0; page < (base ? pagesPour(c.population) : 1) && bilan.recherches < budget; page++) {
             let lot: { fiches: Fiche[]; suivante: string | null };
-            try { lot = await rechercherLot(RECHERCHE_METIER[metier], c, token); }
+            try { lot = await rechercherLot(texte, c, token); }
             catch (e) { bilan.erreurs++; console.log(`${metier} · ${c.nom} : ${(e as Error).message}`); break; }
             bilan.recherches++;
             for (const f of lot.fiches) {
@@ -195,12 +228,12 @@ async function main() {
             await new Promise((r) => setTimeout(r, 2000)); // Google demande un court délai avant la page suivante
           }
           await sql`insert into public.recherches_independants (metier, departement, commune, recherches, fiches, qualifies)
-                    values (${metier}, ${dep}, ${c.nom}, ${bilan.recherches - avant.recherches}, ${bilan.fiches - avant.fiches}, ${bilan.qualifies - avant.qualifies})
+                    values (${nomRecherche}, ${dep}, ${c.nom}, ${bilan.recherches - avant.recherches}, ${bilan.fiches - avant.fiches}, ${bilan.qualifies - avant.qualifies})
                     on conflict do nothing`;
         }
       }
     }
-    if (!bilan.arret && bilan.recherches < budget) bilan.arret = "Toutes les communes des départements prévus ont été cherchées.";
+    if (!bilan.arret && bilan.recherches < budget) bilan.arret = "Toutes les communes de France prévues ont été cherchées.";
     await sql`update public.tasks set status = 'terminee', finished_at = now(), output = ${sql.json(bilan as never)} where id = ${taskId}`;
     const md = `## Loïc · photographes et coachs\n\n${bilan.recherches} recherche(s) Google (${deja + bilan.recherches} ce mois-ci sur ${PLAFOND_MOIS}), ${bilan.fiches} nouvelle(s) fiche(s), ${bilan.avec_email} avec e-mail, **${bilan.qualifies} qualifié(s)**, ${bilan.ecartes} écarté(s).\n\n${bilan.arret ?? ""}\n`;
     console.log(md);

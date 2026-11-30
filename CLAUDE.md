@@ -309,6 +309,11 @@
   associations, CCAS / mairies, salles et centres sportifs, agences, écoles, bilans de compétences… : chez Loïc avant toute
   maquette, en rattrapage au début de chaque passage de Loïc (fiches qualifie / demo_prete), et à l'envoi (premier e-mail
   « annule »). Page campagne : « maquettes en attente d'envoi » ne compte que les prospects qualifie / demo_prete.
+  30/11 (demande de Broise : la zone 59-62-80-02-60 s'épuisait en ~1 semaine) : `DEPARTEMENTS` = toute la France métropolitaine
+  par proximité (Hauts-de-France, Île-de-France, Grand Est, Normandie… Corse), communes ≥ 8 000 hab. ; dans les villes
+  ≥ 40 000 hab., `VARIANTES` de recherche en plus (photographe mariage / famille naissance / portrait / événementiel ; coach sportif
+  à domicile, professeur de yoga, coach pilates, coach running), 1 page chacune, notées « <Métier> · <texte> » dans
+  recherches_independants. Quota : une recherche = 20 fiches, ~30 par jour, plafond 950/mois. Inès : « partout en France ».
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).
