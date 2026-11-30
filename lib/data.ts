@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from "./supabase/config";
 import { visitesDe, detailsOuvertures, type Ouverte, type VisiteMaquette } from "./visites-maquettes";
 import { visitesSite, type VisiteSite } from "./visites-site";
 import { interetsRecents, type Interet } from "./interets";
+import { CIBLE } from "@/agents/lib/cible";
 import type { AgentSettings, AppSettings, DashboardData, MailboxMessage, Prospect, ProspectStatus } from "./types";
 
 export type DataResult =
@@ -354,11 +355,6 @@ export const getVueEnsemble = cache(async (): Promise<{
   settings: AppSettings;
   emailsValides: number;
   emailsAValider: number;
-  demosEnLigne: number;
-  /** Maquettes ouvertes par les artisans (2/11) : total, artisans contactés et les dernières ouvertes. */
-  nbOuvertes: number;
-  nbContactes: number;
-  ouvertes: Ouverte[];
   /** Visites du site vitrine (2/11), 30 derniers jours ; null si la migration n'est pas encore appliquée. */
   site: { jour: string; page: string; source: string; visites: number }[] | null;
   /** Message d'erreur si les visites du site n'ont pas pu être lues (affiché dans le panneau). */
@@ -380,7 +376,8 @@ export const getVueEnsemble = cache(async (): Promise<{
   // et le nombre de tâches en cours compté par la base.
   const cols = "id, agent, title, status, error_message, is_demo, started_at, scheduled_at, finished_at, created_at";
   const debutMois = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-  const [recentes, echecs, succes, enCours, events, costs, settings, valides, aValider, demos, vues, contactes, site] = await Promise.all([
+  // 30/11 : les maquettes ouvertes, démos et contactés sont maintenant ceux de la campagne en cours (getVueCampagne).
+  const [recentes, echecs, succes, enCours, events, costs, settings, valides, aValider, site] = await Promise.all([
     supabase.from("tasks").select(cols).order("created_at", { ascending: false }).limit(8),
     supabase.from("tasks").select(cols).eq("status", "echouee").gte("created_at", depuis)
       .order("created_at", { ascending: false }).limit(40),
@@ -394,24 +391,10 @@ export const getVueEnsemble = cache(async (): Promise<{
     supabase.from("app_settings").select("ai_monthly_budget_eur, ai_alert_ratio").maybeSingle(),
     supabase.from("emails").select("id", { count: "exact", head: true }).eq("status", "valide"),
     supabase.from("emails").select("id", { count: "exact", head: true }).eq("status", "a_valider"),
-    supabase.from("websites").select("id", { count: "exact", head: true }).eq("kind", "demo").in("status", ["pret", "publie"]),
-    supabase.from("websites").select("id, slug, vues, premiere_vue, derniere_vue, prospects!inner(id, name, city, email)", { count: "exact" })
-      .eq("kind", "demo").gt("vues", 0).order("derniere_vue", { ascending: false }).limit(6),
-    // Premiers e-mails envoyés (hors relances) : un par artisan contacté.
-    supabase.from("emails").select("id", { count: "exact", head: true }).not("sent_at", "is", null).is("relance_de", null),
     supabase.from("site_visites").select("jour, page, source, visites").gte("jour", depuis30).limit(2000),
   ]);
   if (recentes.error || echecs.error || succes.error || events.error || costs.error) return null;
-  // 5/11 : durée de chaque ouverture, pour les 6 maquettes affichées seulement.
-  const [visitesParSite, siteDetail, interets] = await Promise.all([
-    visitesDe(supabase, vues.error ? [] : (vues.data ?? []).map((w) => w.id as string)),
-    visitesSite(supabase),
-    interetsRecents(supabase),
-  ]);
-  const pros = (w: { prospects: unknown }) => (Array.isArray(w.prospects) ? w.prospects[0] : w.prospects) as
-    { id: string; name: string; city: string | null; email: string | null } | null;
-  const details = await detailsOuvertures(supabase, vues.error ? [] : (vues.data ?? []).map(pros).filter((p) => p !== null)
-    .map((p) => ({ id: p.id, email: p.email })));
+  const [siteDetail, interets] = await Promise.all([visitesSite(supabase), interetsRecents(supabase)]);
   const vus = new Set<string>();
   const tasks = [...(recentes.data ?? []), ...(echecs.data ?? []), ...(succes.data ?? [])]
     .filter((t) => (vus.has(t.id as string) ? false : (vus.add(t.id as string), true)));
@@ -435,16 +418,6 @@ export const getVueEnsemble = cache(async (): Promise<{
       : defaultSettings,
     emailsValides: compte(valides),
     emailsAValider: compte(aValider),
-    demosEnLigne: compte(demos),
-    nbOuvertes: vues.error ? 0 : compte(vues),
-    nbContactes: contactes.error ? 0 : compte(contactes),
-    ouvertes: vues.error ? [] : (vues.data ?? []).map((w) => {
-      const p = pros(w);
-      const d = p ? details.get(p.id) : undefined;
-      return { name: p?.name ?? "?", city: p?.city ?? null, vues: w.vues as number, premiere: (w.premiere_vue as string | null) ?? null, derniere: w.derniere_vue as string,
-               visites: visitesParSite.get(w.id as string) ?? [], slug: (w.slug as string | null) ?? null,
-               fournisseur: d?.fournisseur ?? null, emailId: d?.emailId ?? null, envois: d?.envois ?? [] };
-    }),
     site: site.error ? null : (site.data ?? []) as { jour: string; page: string; source: string; visites: number }[],
     siteErreur: site.error ? site.error.message : null,
     siteDetail,
@@ -571,7 +544,7 @@ export const getVueCampagne = cache(async (id: string): Promise<{
       const d = p ? details.get(p.id) : undefined;
       return { name: p?.name ?? "?", city: p?.city ?? null, vues: w.vues as number, premiere: (w.premiere_vue as string | null) ?? null,
                derniere: w.derniere_vue as string, visites: visitesParSite.get(w.id as string) ?? [], slug: (w.slug as string | null) ?? null,
-               fournisseur: d?.fournisseur ?? null, emailId: d?.emailId ?? null, envois: d?.envois ?? [] };
+               emailId: d?.emailId ?? null, envois: d?.envois ?? [] };
     }),
     reponses,
     dernieresReponses: [...parPersonne.values()].slice(0, 8).map(({ m, n }) => ({
@@ -587,4 +560,23 @@ export const getVueCampagne = cache(async (id: string): Promise<{
     couts: [...parAgent.entries()].map(([agent, montant]) => ({ agent, montant })).sort((a, b) => b.montant - a.montant),
     recherches,
   };
+});
+
+/** Ce que renvoie getVueCampagne (30/11 : partagé avec la vue d'ensemble, components/vue-campagne.tsx). */
+export type VueCampagne = NonNullable<Awaited<ReturnType<typeof getVueCampagne>>>;
+
+/**
+ * 30/11 (demande de Broise : « la vue d'ensemble, seulement la campagne en cours ») : la campagne de la cible actuelle
+ * (« Photographes et coachs » tant que CIBLE = "independants"), sinon la plus récente « en cours ».
+ */
+export const getCampagneEnCours = cache(async (): Promise<{ id: string; name: string } | null> => {
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  if (CIBLE === "independants") {
+    const { data } = await supabase.from("campaigns").select("id, name").eq("name", "Photographes et coachs").maybeSingle();
+    if (data) return data as { id: string; name: string };
+  }
+  const { data } = await supabase.from("campaigns").select("id, name").eq("status", "en_cours")
+    .order("started_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+  return (data as { id: string; name: string } | null) ?? null;
 });

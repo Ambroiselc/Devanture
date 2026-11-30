@@ -25,36 +25,8 @@ export async function visitesDe(supabase: SupabaseClient, ids: string[], max = 2
   return parSite;
 }
 
-// 9/11 : pour chaque maquette ouverte, le fournisseur de la boîte de l'artisan (Gmail, Orange, Microsoft 365…) et
-// l'identifiant de son premier e-mail (lien vers la boîte mail). Lu seulement pour les maquettes affichées.
-const PUBLICS: [RegExp, string][] = [
-  [/^(gmail|googlemail)\.com$/, "Gmail"], [/^(orange|wanadoo)\.fr$/, "Orange"], [/^(free|aliceadsl)\.fr$/, "Free"],
-  [/^(sfr|neuf)\.fr$|^cegetel\.net$|^club-internet\.fr$/, "SFR"], [/^bbox\.fr$/, "Bouygues"], [/^laposte\.net$/, "La Poste"],
-  [/^(hotmail|outlook|live|msn)\./, "Outlook / Hotmail"], [/^(yahoo|ymail)\./, "Yahoo"], [/^(icloud|me|mac)\.com$/, "iCloud"],
-];
-const PAR_MX: [RegExp, string][] = [
-  [/google\.com\.?$|googlemail\.com\.?$/, "Google Workspace"], [/outlook\.com\.?$/, "Microsoft 365"],
-  [/ovh\.net\.?$/, "OVH"], [/ionos\.|1and1\./, "Ionos"], [/orange\.fr\.?$/, "Orange Pro"],
-  [/gandi\.net\.?$/, "Gandi"], [/o2switch\.net\.?$/, "o2switch"],
-];
-
-/** Fournisseur d'une adresse : domaines publics reconnus d'emblée, sinon serveur MX (DNS sur HTTPS, gardé 1 jour). */
-export async function fournisseurMail(email: string | null): Promise<string | null> {
-  const d = email?.split("@")[1]?.toLowerCase().trim();
-  if (!d) return null;
-  for (const [re, nom] of PUBLICS) if (re.test(d)) return nom;
-  try {
-    const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(d)}&type=MX`, {
-      headers: { accept: "application/dns-json" }, next: { revalidate: 86_400 }, signal: AbortSignal.timeout(3000),
-    });
-    const j = (await r.json()) as { Answer?: { data: string }[] };
-    const mx = (j.Answer ?? []).map((a) => a.data.split(" ")).sort((a, b) => Number(a[0]) - Number(b[0]))[0]?.[1]?.toLowerCase() ?? "";
-    if (!mx) return "domaine propre";
-    return `${PAR_MX.find(([re]) => re.test(mx))?.[1] ?? "autre hébergeur"} (domaine propre)`;
-  } catch {
-    return null;
-  }
-}
+// 30/11 (demande de Broise) : le fournisseur de la boîte du prospect (Gmail, Orange…) n'est plus cherché ni affiché
+// (il coûtait une requête DNS par prospect à chaque page).
 
 /** Un e-mail parti vers l'artisan (18/11) : sert à dire quel e-mail a amené chaque ouverture de maquette. */
 export interface Envoi { sent_at: string; type: string }
@@ -65,23 +37,20 @@ function typeEnvoi(e: { variant: string | null; relance_de: string | null; with_
   return `${e.variant ?? "?"}${e.with_image ? " + photo" : ""}`;
 }
 
-export interface DetailOuverture { fournisseur: string | null; emailId: string | null; envois: Envoi[] }
+export interface DetailOuverture { emailId: string | null; envois: Envoi[] }
 
-/** Fournisseur et premier e-mail envoyé, par prospect (quelques prospects seulement). */
+/** Premier e-mail envoyé et tous les envois, par prospect (quelques prospects seulement). */
 export async function detailsOuvertures(supabase: SupabaseClient, prospects: { id: string; email: string | null }[]):
   Promise<Map<string, DetailOuverture>> {
   const res = new Map<string, DetailOuverture>();
   if (!prospects.length) return res;
-  const [{ data }, fournisseurs] = await Promise.all([
-    supabase.from("emails").select("id, prospect_id, sent_at, variant, relance_de, with_image").in("prospect_id", prospects.map((p) => p.id))
-      .not("sent_at", "is", null).order("sent_at", { ascending: true }).limit(500),
-    Promise.all(prospects.map((p) => fournisseurMail(p.email))),
-  ]);
-  prospects.forEach((p, i) => {
+  const { data } = await supabase.from("emails").select("id, prospect_id, sent_at, variant, relance_de, with_image").in("prospect_id", prospects.map((p) => p.id))
+    .not("sent_at", "is", null).order("sent_at", { ascending: true }).limit(500);
+  prospects.forEach((p) => {
     const siens = (data ?? []).filter((x) => x.prospect_id === p.id);
     const e = siens.find((x) => !x.relance_de);
     res.set(p.id, {
-      fournisseur: fournisseurs[i], emailId: (e?.id as string | undefined) ?? null,
+      emailId: (e?.id as string | undefined) ?? null,
       envois: siens.map((x) => ({ sent_at: x.sent_at as string, type: typeEnvoi(x as never) })),
     });
   });
@@ -91,7 +60,7 @@ export async function detailsOuvertures(supabase: SupabaseClient, prospects: { i
 /** Une maquette ouverte telle que l'affichent la vue d'ensemble et la page Valérie. */
 export interface Ouverte {
   name: string; city: string | null; vues: number; premiere: string | null; derniere: string; visites: VisiteMaquette[];
-  slug?: string | null; fournisseur?: string | null; emailId?: string | null;
+  slug?: string | null; emailId?: string | null;
   /** E-mails partis vers l'artisan, du plus ancien au plus récent (18/11). */
   envois?: Envoi[];
 }

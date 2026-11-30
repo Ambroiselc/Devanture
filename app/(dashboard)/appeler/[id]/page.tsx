@@ -507,7 +507,7 @@ export default async function FicheAppel({ params, searchParams }: {
             {a.slug && <a href={`/m/${a.slug}?apercu=1&style=pro`} target="_blank" rel="noopener" className="font-medium text-shop hover:underline">Style sobre</a>}
             {a.siteActuel && <a href={a.siteActuel} target="_blank" rel="noopener" className="font-medium text-shop hover:underline">Son site actuel</a>}
             <Lien href={a.emailId ? `/boite?dossier=envoyes&m=e-${a.emailId}` : "/boite?dossier=envoyes"} className="font-medium text-shop hover:underline">Voir l&apos;e-mail</Lien>
-            {a.email && <span className="text-muted">{a.email}{a.fournisseur ? ` (${a.fournisseur})` : ""}</span>}
+            {a.email && <span className="text-muted">{a.email}</span>}
           </p>
           <div className="text-sm">
             <p>

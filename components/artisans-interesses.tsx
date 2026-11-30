@@ -10,7 +10,7 @@ export function ArtisansInteresses({ interets }: { interets: Interet[] }) {
   return (
     <section id="interesses" className={`mb-6 rounded-xl border px-4 py-3 sm:px-5 ${aTraiter.length ? "border-[var(--t-warning-fg)] bg-[var(--t-warning-bg)]" : "border-line bg-panel"}`}>
       <h2 className="text-sm font-semibold">
-        {aTraiter.length ? `🔔 ${aTraiter.length} artisan(s) intéressé(s) à recontacter` : "Artisans intéressés"}
+        {aTraiter.length ? `🔔 ${aTraiter.length} prospect${aTraiter.length > 1 ? "s" : ""} intéressé${aTraiter.length > 1 ? "s" : ""} à recontacter` : "Prospects intéressés"}
       </h2>
       <ul className="mt-2 divide-y divide-line text-sm">
         {interets.slice(0, 8).map((i) => (

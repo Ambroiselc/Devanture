@@ -229,14 +229,14 @@ export default async function ValeriePage({ searchParams }: {
       const visitesParSite = await visitesDe(supabase, (data ?? []).map((w) => w.id as string));
       const pros = (w: { prospects: unknown }) => (Array.isArray(w.prospects) ? w.prospects[0] : w.prospects) as
         { id: string; name: string; city: string | null; email: string | null } | null;
-      // 9/11 : fournisseur de la boîte et premier e-mail, pour les liens de chaque ligne.
+      // 9/11 : premier e-mail, pour les liens de chaque ligne.
       const details = await detailsOuvertures(supabase, (data ?? []).map(pros).filter((p) => p !== null).map((p) => ({ id: p.id, email: p.email })));
       ouvertes = (data ?? []).map((w) => {
         const p = pros(w);
         const d = p ? details.get(p.id) : undefined;
         return { name: p?.name ?? "?", city: p?.city ?? null, vues: w.vues as number, premiere: (w.premiere_vue as string | null) ?? null, derniere: w.derniere_vue as string,
                  visites: visitesParSite.get(w.id as string) ?? [], slug: (w.slug as string | null) ?? null,
-                 fournisseur: d?.fournisseur ?? null, emailId: d?.emailId ?? null, envois: d?.envois ?? [] };
+                 emailId: d?.emailId ?? null, envois: d?.envois ?? [] };
       });
     }
   }

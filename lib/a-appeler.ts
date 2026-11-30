@@ -24,7 +24,6 @@ export interface AAppeler {
   visites: VisiteMaquette[];
   totalS: number;
   envois: Envoi[];
-  fournisseur: string | null;
   /** Premier e-mail envoyé (lien vers la boîte mail). */
   emailId: string | null;
   /** Ouvert 2 fois ou plus, ou 45 s au total : à appeler en premier. */
@@ -154,7 +153,7 @@ export async function aAppeler(supabase: SupabaseClient, seul?: string): Promise
       prospectId: p.id, websiteId: w.id, slug: w.slug, nom: p.name, metier: p.category ?? c.metier ?? null, ville: p.city,
       telephone: p.phone, email: p.email, siteActuel: p.current_website, statut: p.status, notes: p.notes,
       vues: w.vues, premiere: w.premiere_vue, derniere: w.derniere_vue, visites: v, totalS,
-      envois: d?.envois ?? [], fournisseur: d?.fournisseur ?? null, emailId: d?.emailId ?? null,
+      envois: d?.envois ?? [], emailId: d?.emailId ?? null,
       chaud: w.vues >= 2 || totalS >= 45,
       score: totalS + 40 * (w.vues - 1) + 3 * recence,
       dernierAppel: dernierAppel(p.notes), aEcrit: ontEcrit.has(p.id),

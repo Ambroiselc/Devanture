@@ -1,16 +1,17 @@
-// Page « Vue d'ensemble » : l'état de l'agence en un coup d'œil.
-import { LigneOuverture } from "@/components/ligne-ouverture";
+// Page « Vue d'ensemble ». 30/11 (demande de Broise) : centrée sur la CAMPAGNE EN COURS (components/vue-campagne.tsx),
+// avec à côté l'activité des agents, les prochaines tâches, les erreurs, le site vitrine et le budget IA.
+import { VueCampagne } from "@/components/vue-campagne";
 import Link from "@/components/lien";
 import { Badge, DemoTag, EmptyState, PageHeader, Panel } from "@/components/ui";
 import { updateAiBudget } from "../admin-actions";
 import { VisitesSite } from "@/components/visites-site";
 import { ArtisansInteresses } from "@/components/artisans-interesses";
-import { getBoiteSettings, getBudgetIa, getComptesProspects, getData, getLoicSettings, getValerieSettings, getVueEnsemble } from "@/lib/data";
+import { getBoiteSettings, getBudgetIa, getCampagneEnCours, getData, getLoicSettings, getValerieSettings, getVueCampagne, getVueEnsemble } from "@/lib/data";
 import { ProchainesTaches } from "@/components/prochaines-taches";
 import { getPassagesGithub, getProchainesTaches } from "@/lib/prochaines-taches";
 import { diagnostiquer, graviteStyle, pageAgent } from "@/lib/erreurs";
 import {
-  agentLabel, aiBudget, formatDate, formatEur, niveauBudget, pipelineOrder, prospectStatus, sum, taskStatus, formatSecondes } from "@/lib/format";
+  agentLabel, aiBudget, formatDate, formatEur, niveauBudget, taskStatus, formatSecondes } from "@/lib/format";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { AgentName } from "@/lib/types";
 
@@ -25,11 +26,10 @@ export default async function OverviewPage({ searchParams }: {
   searchParams: Promise<{ budget?: string; mdp?: string }>;
 }) {
   // 2/11 : en ligne, données légères (getVueEnsemble) ; getData() seulement en mode démo ou si la lecture légère échoue.
-  const [leger, comptes, budgetBase, loic, valerie, ines, passages] =
-    await Promise.all([getVueEnsemble(), getComptesProspects(), getBudgetIa(), getLoicSettings(), getValerieSettings(), getBoiteSettings(), getPassagesGithub()]);
+  const [leger, enCours, budgetBase, loic, valerie, ines, passages] =
+    await Promise.all([getVueEnsemble(), getCampagneEnCours(), getBudgetIa(), getLoicSettings(), getValerieSettings(), getBoiteSettings(), getPassagesGithub()]);
+  const campagne = enCours ? await getVueCampagne(enCours.id) : null;
   const complet = leger ? null : await getData();
-  const prospects = complet?.prospects ?? [];
-  const websites = complet?.websites ?? [];
   const emails = complet?.emails ?? [];
   const tasks = leger?.tasks ?? complet?.tasks ?? [];
   const taskEvents = leger?.taskEvents ?? complet?.taskEvents ?? [];
@@ -43,33 +43,7 @@ export default async function OverviewPage({ searchParams }: {
   const ai = budgetBase ? niveauBudget(budgetBase.spent, budgetBase.budget, budgetBase.alerte)
     : aiBudget(costs, settings, !isSupabaseConfigured);
 
-  // --- Parcours commercial ------------------------------------------------
-  // Comptes justes calculés par la base ; en mode démo, à partir des données fictives.
-  const byStatus = (s: string) => comptes ? comptes.parStatut[s as keyof typeof comptes.parStatut] ?? 0 : prospects.filter((p) => p.status === s).length;
-  const stages = pipelineOrder.map((s) => ({ status: s, count: byStatus(s), ...prospectStatus[s] }));
-  const maxStage = Math.max(1, ...stages.map((s) => s.count));
-  const setAside = byStatus("refuse") + byStatus("ecarte");
-
-  // --- Chiffres clés --------------------------------------------------------
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthCosts = sum(costs.filter((c) => new Date(c.incurred_at) >= monthStart).map((c) => c.amount_eur));
-  const liveDemos = leger ? leger.demosEnLigne : websites.filter((w) => w.kind === "demo" && (w.status === "pret" || w.status === "publie")).length;
   const failed = tasks.filter((t) => t.status === "echouee");
-  const running = leger ? leger.enCours : tasks.filter((t) => t.status === "en_cours" || t.status === "en_attente").length;
-  const toReview = leger ? leger.emailsAValider : emails.filter((e) => e.status === "a_valider").length;
-
-  // --- Coûts par agent ------------------------------------------------------
-  const agentOfTask = new Map(tasks.map((t) => [t.id, t.agent]));
-  const costByAgent = new Map<AgentName | "hors", number>();
-  for (const c of costs) {
-    // L'agent vient de la base (coûts du mois, getVueEnsemble) ou, en secours, de la liste des tâches.
-    const key = ((c as { agent?: AgentName | null }).agent ?? (c.task_id && agentOfTask.get(c.task_id))) || "hors";
-    costByAgent.set(key, (costByAgent.get(key) ?? 0) + c.amount_eur);
-  }
-  const costRows = [...costByAgent.entries()].sort((a, b) => b[1] - a[1]);
-  const maxCost = Math.max(0.01, ...costRows.map(([, v]) => v));
-  const totalCost = sum(costs.map((c) => c.amount_eur));
 
   const recentTasks = [...tasks]
     .sort((a, b) => (b.started_at ?? b.created_at).localeCompare(a.started_at ?? a.created_at))
@@ -126,17 +100,10 @@ export default async function OverviewPage({ searchParams }: {
   });
   const maxJourSite = Math.max(1, ...joursSite.map((x) => x.n));
 
-  const facts = [
-    { label: "démos prêtes ou en ligne", value: String(liveDemos), href: "/sid" },
-    { label: "e-mails à valider", value: String(toReview), href: "/campagnes" },
-    ...(leger ? [{ label: "maquettes ouvertes", value: String(leger.nbOuvertes), href: "#maquettes-ouvertes" }] : []),
-    { label: "tâches en attente ou en cours", value: String(running), href: "/taches" },
-    { label: budgetBase ? "dépensés en IA ce mois-ci" : "dépensés ce mois-ci", value: formatEur(budgetBase ? budgetBase.spent : monthCosts), href: "#budget" },
-  ];
-
   return (
     <>
-      <PageHeader title="Vue d'ensemble" description="Où en sont les commerces suivis, ce que font les agents et ce que ça coûte." />
+      <PageHeader title="Vue d'ensemble"
+        description={campagne ? `Campagne en cours : ${campagne.campagne.name}. Ce qu'elle donne, ce que font les agents et ce que ça coûte.` : "Ce que font les agents et ce que ça coûte."} />
 
       {mdp === "ok" && (
         <p role="status" className="mb-6 rounded-xl bg-[var(--t-success-bg)] px-4 py-3 text-sm text-[var(--t-success-fg)]">
@@ -146,41 +113,14 @@ export default async function OverviewPage({ searchParams }: {
 
       {leger && <ArtisansInteresses interets={leger.interets} />}
 
-      {/* Le parcours : du commerce repéré au client */}
-      <Panel className="mb-6">
-        <div className="px-4 pt-4 sm:px-5">
-          <h2 className="font-display text-lg font-semibold">Parcours des prospects</h2>
-          <p className="text-sm text-muted">
-            {comptes?.total ?? prospects.length} commerces suivis · {setAside} refusés ou écartés
+      {campagne && (
+        <div className="mb-6">
+          <VueCampagne v={campagne} avecInteresses={false} />
+          <p className="mt-3 text-sm text-muted">
+            Les autres campagnes (artisans du bâtiment, relances en cours) sont sur la page <Link href="/campagnes" className="text-shop hover:underline">Campagnes</Link>.
           </p>
         </div>
-        <ol className="grid grid-cols-3 gap-px overflow-hidden sm:grid-cols-6">
-          {stages.map((s) => (
-            <li key={s.status}>
-              <Link href={`/prospects?statut=${s.status}`} className="group block px-4 pb-4 pt-5 hover:bg-shop-soft/50 sm:px-5">
-                <div className="flex h-20 items-end">
-                  <div
-                    className="w-full rounded-t-md bg-shop/80 transition-colors group-hover:bg-shop"
-                    style={{ height: `${Math.max(6, (s.count / maxStage) * 100)}%` }}
-                    aria-hidden
-                  />
-                </div>
-                <p className="tabular mt-3 font-display text-2xl font-semibold">{s.count}</p>
-                <p className="text-sm text-muted">{s.label}</p>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </Panel>
-
-      <dl className={`mb-6 grid grid-cols-2 gap-3 ${facts.length > 4 ? "sm:grid-cols-3 lg:grid-cols-5" : "lg:grid-cols-4"}`}>
-        {facts.map((f) => (
-          <Link key={f.label} href={f.href} className="rounded-xl border border-line bg-surface px-4 py-3 hover:border-shop">
-            <dd className="tabular font-display text-2xl font-semibold">{f.value}</dd>
-            <dt className="text-sm text-muted">{f.label}</dt>
-          </Link>
-        ))}
-      </dl>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Activité récente des agents"
@@ -205,7 +145,7 @@ export default async function OverviewPage({ searchParams }: {
         <ProchainesTaches taches={prochaines} compact />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6">
         <Panel title="Erreurs à regarder"
           action={aFaire > 0 ? <Badge tone="danger">{aFaire} à faire</Badge> : undefined}>
           {erreurs.length === 0 ? (
@@ -253,27 +193,6 @@ export default async function OverviewPage({ searchParams }: {
             </>
           )}
         </Panel>
-        {leger && (
-          <Panel title="Maquettes ouvertes"
-            action={<Link href="/valerie" className="text-sm font-medium text-shop hover:underline">Page Valérie</Link>}>
-            <div id="maquettes-ouvertes">
-              <p className="px-4 pt-3 text-sm sm:px-5">
-                <span className="tabular font-semibold">{leger.nbOuvertes}</span> maquette(s) ouverte(s)
-                {leger.nbContactes > 0 && <> pour <span className="tabular font-semibold">{leger.nbContactes}</span> artisans contactés</>}
-                {leger.nbContactes > 0 && <span className="text-muted"> ({Math.round((leger.nbOuvertes / leger.nbContactes) * 100)} %)</span>}.
-              </p>
-              {leger.ouvertes.length > 0 ? (
-                <ul className="mt-2 divide-y divide-line border-t border-line text-sm">
-                  {leger.ouvertes.map((o, i) => (
-                    <LigneOuverture key={i} o={o} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-4 pb-4 pt-1 text-sm text-muted sm:px-5">Aucune pour l&apos;instant. Tes propres aperçus ne comptent pas.</p>
-              )}
-            </div>
-          </Panel>
-        )}
       </div>
 
       {leger && !siteLignes && (
@@ -357,21 +276,6 @@ export default async function OverviewPage({ searchParams }: {
           </p>
         </Panel>
       )}
-
-      <Panel title={leger ? "Coûts par agent ce mois-ci" : "Coûts par agent"} className="mt-6" action={<span className="tabular text-sm text-muted">Total {formatEur(totalCost)}</span>}>
-        <div id="couts" className="space-y-3 px-4 py-4 sm:px-5">
-          {costRows.length === 0 && <EmptyState>Aucune dépense enregistrée.</EmptyState>}
-          {costRows.map(([agent, value]) => (
-            <div key={agent} className="grid grid-cols-[8.5rem_1fr_4.5rem] items-center gap-3 text-sm sm:grid-cols-[10rem_1fr_5rem]">
-              <span className="truncate">{agent === "hors" ? "Hébergement, domaines…" : agentLabel[agent]}</span>
-              <span className="h-2.5 overflow-hidden rounded-full bg-paper">
-                <span className="block h-full rounded-full bg-shop" style={{ width: `${(value / maxCost) * 100}%` }} />
-              </span>
-              <span className="tabular text-right">{formatEur(value)}</span>
-            </div>
-          ))}
-        </div>
-      </Panel>
 
       <Panel title="Budget IA du mois" className="mt-6">
         <div id="budget" className="grid gap-5 px-4 py-4 sm:px-5 md:grid-cols-[1fr_18rem]">
