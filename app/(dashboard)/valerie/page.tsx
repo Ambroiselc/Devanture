@@ -387,7 +387,7 @@ export default async function ValeriePage({ searchParams }: {
               <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
                 Comptée quand l&apos;artisan reste au moins 1,5 seconde sur sa maquette (les robots des messageries ne comptent pas) ; depuis le 5/11, la durée de chaque ouverture est mesurée (temps passé onglet visible).
                 Sans cookie ni suivi des personnes. Comptage depuis le 30/10 : les ouvertures d&apos;avant ne sont pas connues.
-                Une relance part 6 jours après le premier e-mail, à valider ici comme les autres.
+                Une relance part 6 jours après le premier e-mail (7 pour les photographes et coachs), à valider ici comme les autres. Au plus 25 par jour de chaque sorte : relances d'artisans, relances des photographes et coachs, premiers e-mails.
               </p>
             </Panel>
           )}

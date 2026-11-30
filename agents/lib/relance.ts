@@ -1,11 +1,14 @@
-// Relance (30/10) : UN seul rappel court, 6 jours après le premier e-mail, si l'artisan n'a ni répondu ni dit STOP.
+// Relance (30/10) : UN seul rappel court, 6 jours après le premier e-mail (7 pour les photographes et coachs, 30/11), si l'artisan n'a ni répondu ni dit STOP.
 // Préparée par l'agent d'envoi (agents/envoi.ts) au début de chaque vague, « à valider » sur la page Valérie
 // comme tout e-mail ; envoyée en priorité, depuis la même boîte, dans le même fil (« Re: » + en-têtes de réponse).
 // Texte fixe, sans IA : court, poli, avec une sortie facile (« non merci »).
 import type { Sql } from "./db.ts";
 import { assemblerEmail, LIEN_DEMO } from "./redaction-email.ts";
+import { METIERS_INDEPENDANTS } from "./cible.ts";
 
 export const JOURS_AVANT_RELANCE = 6;
+/** 30/11 (demande de Broise) : les photographes et coachs sont relancés 7 jours après le premier e-mail (artisans : 6). */
+export const JOURS_AVANT_RELANCE_INDEPENDANTS = 7;
 /** Au-delà, trop tard pour relancer : l'artisan a oublié le premier e-mail. */
 export const JOURS_MAX_RELANCE = 30;
 
@@ -82,7 +85,7 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
     where e.relance_de is null and e.status = 'envoye' and e.sent_at is not null
       -- 10/11 : par JOUR (heure de Paris) et non à l'heure près : un 1er e-mail du mardi 14 h est relancé dès la 1re vague
       -- du lundi suivant (avant, la vague de 9 h 30 ne trouvait rien : il manquait quelques heures pour faire 6 × 24 h).
-      and e.sent_at < ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_AVANT_RELANCE - 1})) at time zone 'Europe/Paris')
+      and e.sent_at < ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => case when p.category = any(${[...METIERS_INDEPENDANTS]}) then ${JOURS_AVANT_RELANCE_INDEPENDANTS - 1}::int else ${JOURS_AVANT_RELANCE - 1}::int end)) at time zone 'Europe/Paris')
       and e.sent_at > now() - make_interval(days => ${JOURS_MAX_RELANCE})
       and coalesce(e.delivery_status, 'sent') not in ('bounced', 'complained', 'adresse_invalide')
       and p.status = 'contacte' and p.email is not null and e.is_demo = ${simulation}

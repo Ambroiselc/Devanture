@@ -51,6 +51,10 @@
   e-mail neuf hors fil, n'importe quelle boîte ; anciennes relances « Re: » non parties supprimées par `preparerRelances`) ;
   toutes les relances dues partent d'abord depuis le 5/11 (`PART_RELANCES` = 1 dans envoi.ts ; 0,3 avant, elles s'accumulaient),
   maquettes ouvertes d'abord, puis les plus anciennes ; les premiers e-mails prennent le reste des places.
+  30/11 (demande de Broise : « étaler ») : `PLAFOND_JOUR` = 25 dans envoi.ts, par jour ET par groupe (relances des photographes
+  et coachs, relances d'artisans, premiers e-mails), un quart par vague (`placesGroupe`, sauf rattrapage de 17 h 30) ; plus de
+  relances « en plus » pour combler une vague (une place sans candidat reste libre). Relance des photographes et coachs à J+7
+  (`JOURS_AVANT_RELANCE_INDEPENDANTS`, relance.ts), artisans J+6. Un prospect qui a répondu (Rémi/Triprod) n'a jamais de relance.
   Plafond par vague (19/11, demande de Broise : « une douzaine par série, pas tout d'un coup ») : chaque canal envoie au plus
   ceil(quota du jour / 4) par vague (≈ 14 avec 2 boîtes à 25), envoyés en entier au premier passage de la vague (20/11), même après une vague sautée ; seul le rattrapage
   (à partir de 17 h 30, heure de Paris) envoie tout le reste du quota d'un coup.

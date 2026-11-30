@@ -58,7 +58,10 @@ const MAX_ERREURS_DE_SUITE = 3;
  * dues partent d'abord, les nouveaux artisans prennent le reste des places. Avec 0,3, elles s'accumulaient (~12 par jour
  * pour ~21 dues) et environ la moitié des artisans n'auraient jamais été relancés (fenêtre de 30 jours).
  */
-const PART_RELANCES = 1;
+// PART_RELANCES (= 1 depuis le 5/11) remplacé le 30/11 par PLAFOND_JOUR.
+/** 30/11 (demande de Broise) : au plus 25 par jour de chaque sorte (relances d'artisans, relances des photographes
+ *  et coachs, premiers e-mails), étalés sur les 4 vagues. */
+const PLAFOND_JOUR = 25;
 
 interface AEnvoyer {
   id: string;
@@ -431,10 +434,10 @@ async function main() {
     }
 
     // 3. Les e-mails validés (30/10, revu le 5/11) : les relances dues prennent d'abord les places de la vague
-    //    (PART_RELANCES = 1, les plus anciennes d'abord, fenêtre de 30 jours), puis les nouveaux artisans le reste. Parmi elles, celles des artisans qui ont ouvert leur maquette passent en premier. S'il manque de
-    //    premiers e-mails validés, les relances prennent les places restantes.
+    //    (30/11 : au plus PLAFOND_JOUR par jour et par groupe, voir plus bas ; les plus anciennes d'abord, fenêtre de 30 jours), puis les nouveaux le reste. Parmi elles, celles des artisans qui ont ouvert leur maquette passent en premier. Depuis le 30/11,
+    //    une place que personne ne peut prendre dans la limite de son plafond reste libre.
     const adressesBoites = boites.map((b) => b.adresse);
-    const selection = (relances: boolean, limite: number) => limite <= 0 || (relances && (!relancesPretes || !adressesBoites.length)) ? Promise.resolve([] as AEnvoyer[]) : sql<AEnvoyer[]>`
+    const selection = (relances: boolean, limite: number, groupe?: "artisans" | "independants") => limite <= 0 || (relances && (!relancesPretes || !adressesBoites.length)) ? Promise.resolve([] as AEnvoyer[]) : sql<AEnvoyer[]>`
       select e.id, e.prospect_id, e.subject, e.body, e.with_image, p.email, p.name, w.slug, w.id as website_id,
              ${relancesPretes ? sql`e.relance_de, o.provider_id as origine_message_id, o.sender as origine_canal`
                               : sql`null::uuid as relance_de, null::text as origine_message_id, null::text as origine_canal`}
@@ -457,15 +460,36 @@ async function main() {
           // 26/11 (décision de Broise) : les PREMIERS e-mails ne partent plus qu'à la nouvelle cible (photographes, coachs).
           // Les relances des artisans déjà contactés continuent.
           ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})` : sql``}
+        ${groupe === "independants" ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})`
+          : groupe === "artisans" ? sql`and not (coalesce(p.category, '') = any(${[...METIERS_INDEPENDANTS]}))` : sql``}
       order by ${relances ? sql`coalesce(w.vues, 0) > 0 desc, o.sent_at,` : sql``} p.score desc nulls last, e.updated_at, e.created_at
       limit ${limite}`;
-    const placesRelances = args.email ? ordre.length : Math.ceil(ordre.length * PART_RELANCES);
-    const relancesVague = ordre.length === 0 ? [] : await selection(true, placesRelances);
-    const premiers = ordre.length === 0 ? [] : await selection(false, ordre.length - relancesVague.length);
-    const reste = ordre.length - relancesVague.length - premiers.length;
-    const enPlus = reste <= 0 ? [] : (await selection(true, relancesVague.length + reste))
-      .filter((x) => !relancesVague.some((y) => y.id === x.id)).slice(0, reste);
-    const liste = [...relancesVague, ...enPlus, ...premiers];
+    // 30/11 (demande de Broise : « étaler un peu plus ») : au plus PLAFOND_JOUR par jour pour chaque groupe — relances
+    // des photographes et coachs, relances des artisans, premiers e-mails —, et un quart de ce plafond par vague (sauf le
+    // rattrapage de fin de journée, qui envoie ce qui reste du plafond du jour). Les places laissées libres restent libres :
+    // plus de relances « en plus » pour combler la vague (avant, toutes les relances dues partaient d'abord).
+    const groupes = await sql<{ relance: boolean; indep: boolean; aujourdhui: number; cette_vague: number }[]>`
+      select (e.relance_de is not null) as relance, coalesce(p.category, '') = any(${[...METIERS_INDEPENDANTS]}) as indep,
+             count(*) filter (where e.sent_at >= (date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'))::int as aujourdhui,
+             count(*) filter (where e.sent_at >= now() - make_interval(mins => ${minutesDansVague}))::int as cette_vague
+      from public.emails e join public.prospects p on p.id = e.prospect_id
+      where e.sent_at >= now() - interval '1 day'
+        and (e.status in ('envoye', 'repondu') or (e.status = 'erreur' and e.sent_at is not null))
+      group by 1, 2`;
+    const placesGroupe = (relance: boolean, indep: boolean | null) => {
+      if (args.email) return ordre.length;
+      const lignes = groupes.filter((g) => g.relance === relance && (indep === null || g.indep === indep));
+      const jour = lignes.reduce((t, g) => t + g.aujourdhui, 0);
+      const vague = lignes.reduce((t, g) => t + g.cette_vague, 0);
+      const resteJour = Math.max(0, PLAFOND_JOUR - jour);
+      return heure >= 17.5 ? resteJour : Math.min(resteJour, Math.max(0, Math.ceil(PLAFOND_JOUR / VAGUES_PAR_JOUR) - vague));
+    };
+    const relancesIndep = ordre.length === 0 ? [] : await selection(true, Math.min(ordre.length, placesGroupe(true, true)), args.email ? undefined : "independants");
+    const relancesArtisans = ordre.length === 0 || args.email ? [] : await selection(true, Math.min(ordre.length - relancesIndep.length, placesGroupe(true, false)), "artisans");
+    const relancesVague = [...relancesIndep, ...relancesArtisans];
+    const premiers = ordre.length === 0 ? [] : await selection(false, Math.min(ordre.length - relancesVague.length, placesGroupe(false, null)));
+    const liste = [...relancesVague, ...premiers];
+    await journal(sql, taskId, "info", `Vague : ${relancesIndep.length} relance(s) photographes/coachs, ${relancesArtisans.length} relance(s) d'artisans, ${premiers.length} premier(s) e-mail(s) (au plus ${PLAFOND_JOUR} par jour pour chacun).`);
 
     let erreursDeSuite = 0;
     let n = 0;
