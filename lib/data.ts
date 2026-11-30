@@ -327,7 +327,7 @@ export async function getEmailsEnvoyes(limite = 300): Promise<DashboardData["ema
  * 30/11 (demande de Broise : tableau de bord plus léger) : les prospects d'UNE campagne (ou de toutes), par statut,
  * les plus récemment modifiés d'abord, colonnes utiles seulement ; comptes par statut faits par la base.
  */
-export async function getProspectsCampagne(campagne: string | null, statut: ProspectStatus | undefined, limite = 150): Promise<{
+export async function getProspectsCampagne(campagne: string | null, statut: ProspectStatus | undefined, limite = 100): Promise<{
   liste: Prospect[]; parStatut: Record<string, number>; total: number; maquettes: Set<string>;
 } | null> {
   if (!isSupabaseConfigured) return null;
@@ -494,8 +494,13 @@ export const getVueCampagne = cache(async (id: string): Promise<{
   const compte = (r: { count: number | null }) => r.count ?? 0;
   const il14 = new Date(Date.now() - 13 * 86_400_000);
   il14.setHours(0, 0, 0, 0);
+  // 30/11 : la base ne renvoie que 1 000 lignes par lecture : les comptes par statut sont faits par la base (avant, le
+  // parcours plafonnait à « 1000 repérés »).
+  const statutsListe = ["nouveau", "qualifie", "demo_prete", "contacte", "interesse", "client", "refuse", "ecarte"];
+  const statutsN = Promise.all(statutsListe.map((st) =>
+    supabase.from("prospects").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("status", st)));
   const [statuts, demos, valides, aValider, premiers, relances, recents, vues, couts, interets] = await Promise.all([
-    supabase.from("prospects").select("status").eq("campaign_id", id).range(0, 19999),
+    statutsN,
     // 30/11 (Broise : « pas le même nombre de maquettes que d'e-mails prêts ») : seulement les maquettes des prospects
     // qui attendent leur premier e-mail (plus celles des contactés ni des fiches écartées après coup).
     supabase.from("websites").select("id, prospects!inner(campaign_id, status)", { count: "exact", head: true })
@@ -512,8 +517,7 @@ export const getVueCampagne = cache(async (id: string): Promise<{
     supabase.from("maquette_interets").select("id, cree_le, traite_le, prospects!inner(name, city, campaign_id)")
       .eq("prospects.campaign_id", id).order("cree_le", { ascending: false }).limit(20),
   ]);
-  const parStatut: Record<string, number> = {};
-  for (const r of statuts.data ?? []) parStatut[r.status as string] = (parStatut[r.status as string] ?? 0) + 1;
+  const parStatut: Record<string, number> = Object.fromEntries(statutsListe.map((st, i) => [st, statuts[i].count ?? 0]));
 
   // Envois des 14 derniers jours, jour par jour (heure de Paris).
   const jourParis = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
@@ -564,7 +568,7 @@ export const getVueCampagne = cache(async (id: string): Promise<{
   return {
     campagne: { ...c, budget_eur: c.budget_eur === null ? null : Number(c.budget_eur) } as never,
     parStatut,
-    total: (statuts.data ?? []).length,
+    total: Object.values(parStatut).reduce((t, n) => t + n, 0),
     demos: compte(demos),
     emailsValides: compte(valides),
     emailsAValider: compte(aValider),

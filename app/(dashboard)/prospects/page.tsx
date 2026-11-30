@@ -1,6 +1,6 @@
 // Page « Prospects » : les commerces repérés et leur avancement.
 // 30/11 (demande de Broise : tableau de bord plus léger) : une campagne à la fois (la campagne en cours par défaut),
-// 150 prospects au plus (les plus récemment modifiés), comptes par statut faits par la base.
+// 100 prospects au plus (les plus récemment modifiés), comptes par statut faits par la base.
 import type { Metadata } from "next";
 import { Badge, DemoTag, EmptyState, FilterTabs, PageHeader, Panel } from "@/components/ui";
 import { getCampagneEnCours, getData, getProspectsCampagne } from "@/lib/data";
@@ -66,7 +66,7 @@ export default async function ProspectsPage({ searchParams }: {
 
   return (
     <>
-      <PageHeader title="Prospects" description="Les commerces repérés par Loïc, une campagne à la fois : les 150 derniers modifiés pour le filtre choisi." />
+      <PageHeader title="Prospects" description="Les commerces repérés par Loïc, une campagne à la fois : les 100 derniers modifiés pour le filtre choisi." />
       {campagnes.length > 0 && (
         <nav aria-label="Campagnes" className="mb-3 flex flex-wrap gap-2 text-sm">
           {[...campagnes, { id: "toutes", name: "Toutes les campagnes" }].map((c) => {
