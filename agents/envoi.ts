@@ -21,7 +21,7 @@
 // Test sans Internet ni clés : DEVANTURE_SIMULATION=1 sur une base locale.
 // =====================================================================
 import { parseArgs } from "node:util";
-import { CIBLE, METIERS_INDEPENDANTS } from "./lib/cible.ts";
+import { CIBLE, METIERS_INDEPENDANTS, nEstPasIndependant } from "./lib/cible.ts";
 import { promises as dns } from "node:dns";
 import { connecter, fermerTachesInterrompues, type Sql } from "./lib/db.ts";
 import { http, sleep, SIMULATION } from "./lib/http.ts";
@@ -497,6 +497,15 @@ async function main() {
       try {
         const [{ oppose }] = await sql<{ oppose: boolean }[]>`select public.is_opposed(${m.email}) as oppose`;
         if (oppose) { bilan.opposes++; await sql`update public.emails set status = 'erreur' where id = ${m.id}`; continue; }
+        // 30/11 : un premier e-mail à un club, une association, une collectivité, une agence… ne part pas (Loïc les
+        // écarte désormais dès la recherche ; ceci rattrape ceux déjà prêts).
+        if (!m.relance_de && CIBLE === "independants" && nEstPasIndependant(m.name)) {
+          await sql`update public.emails set status = 'annule' where id = ${m.id}`;
+          await sql`update public.prospects set status = 'ecarte', score_reason = 'Pas un indépendant (club, association, collectivité, agence, école…).'
+                    where id = ${m.prospect_id} and status in ('qualifie', 'demo_prete')`;
+          await journal(sql, taskId, "info", `${m.name} : e-mail annulé, pas un indépendant.`);
+          continue;
+        }
         if (!m.slug) throw new Error("maquette sans adresse publique (slug manquant)");
         if (!(await boiteValide(m.email))) {
           bilan.adresses_invalides++;

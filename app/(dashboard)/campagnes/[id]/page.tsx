@@ -32,8 +32,8 @@ export default async function CampagnePage({ params }: { params: Promise<{ id: s
   const maxJour = Math.max(1, ...v.parJour.map((j) => j.premiers + j.relances));
 
   const facts = [
-    { label: "maquettes prêtes", value: String(v.demos), href: "/sid" },
-    { label: "e-mails prêts à partir", value: String(v.emailsValides), href: "/valerie" },
+    { label: "maquettes en attente d'envoi", value: String(v.demos), href: "/sid" },
+    { label: "e-mails validés, prêts à partir", value: String(v.emailsValides), href: "/valerie" },
     { label: "contactés (1er e-mail parti)", value: String(contactes), href: "/valerie" },
     { label: "relances parties", value: String(v.relancesParties), href: "/valerie" },
     { label: "maquettes ouvertes", value: `${v.nbOuvertes} · ${pct(v.nbOuvertes, contactes)}`, href: "#maquettes-ouvertes" },

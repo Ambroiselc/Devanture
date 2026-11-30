@@ -16,7 +16,7 @@ import { connecter, sansNul, type Sql } from "./lib/db.ts";
 import { http, httpTenace, SIMULATION, USER_AGENT } from "./lib/http.ts";
 import { analyserSite, estReseauSocial, hote } from "./lib/site.ts";
 import { ajouterResume, masquer } from "./lib/sortie-publique.ts";
-import { AVIS_MAX, METIERS_INDEPENDANTS, PRIX, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
+import { AVIS_MAX, METIERS_INDEPENDANTS, nEstPasIndependant, PRIX, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
 
 const { values: args } = parseArgs({ options: { recherches: { type: "string", default: "15" } } });
 
@@ -148,6 +148,20 @@ async function main() {
     taskId = tache.id;
 
     const campagneId = await campagneUnique(sql);
+    // 30/11 : rattrapage des fiches déjà retenues qui ne sont pas des indépendants (pas encore contactées) :
+    // fiche « écarté » avec la raison, e-mails pas encore partis « annule ». Leur maquette n'a jamais été envoyée.
+    const enAttente = await sql<{ id: string; name: string }[]>`
+      select id, name from public.prospects
+      where campaign_id = ${campagneId} and status in ('qualifie', 'demo_prete')`;
+    const aRetirer = enAttente.filter((p) => nEstPasIndependant(p.name)).map((p) => p.id);
+    if (aRetirer.length) {
+      await sql`update public.emails set status = 'annule'
+                where prospect_id = any(${aRetirer}) and sent_at is null and status in ('brouillon', 'a_valider', 'valide')`;
+      await sql`update public.prospects set status = 'ecarte',
+                score_reason = 'Pas un indépendant (club, association, collectivité, agence, école…).', updated_at = now()
+                where id = any(${aRetirer})`;
+      console.log(`${aRetirer.length} fiche(s) déjà retenue(s) écartée(s) : pas des indépendants.`);
+    }
     // Couples déjà cherchés.
     const cle = (m: string, d: string, c: string) => `${m}|${d}|${c}`;
     const faits = new Set((await sql<{ metier: string; departement: string; commune: string }[]>`
@@ -218,7 +232,9 @@ async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, c: Com
   let email: string | null = null;
   let emailSource: string | null = null;
   let siteUrl: string | null = null;
-  if (f.nbAvis >= AVIS_MAX) raison = `${f.nbAvis} avis Google : déjà une clientèle installée.`;
+  // 30/11 (demande de Broise) : club, association, collectivité, agence… écartés sur le nom, avant toute maquette.
+  if (nEstPasIndependant(f.nom)) raison = "Pas un indépendant (club, association, collectivité, agence, école…).";
+  else if (f.nbAvis >= AVIS_MAX) raison = `${f.nbAvis} avis Google : déjà une clientèle installée.`;
   else if (!f.site || estReseauSocial(f.site) || !hote(f.site)) raison = "Pas de vrai site : pas d'e-mail trouvable.";
   else {
     const [analyse, eq] = await Promise.all([analyserSite(f.site), equipement(f.site)]);

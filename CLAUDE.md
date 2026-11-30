@@ -300,6 +300,10 @@
   la RÉSERVATION EN LIGNE fait partie de l'offre des indépendants (outil prévu : Cal.com, offre gratuite, à intégrer aux sites de Pedro
   au 1er client) ; `SYSTEME_INDEPENDANT` dans redaction-reponse.ts (formules sans devis / zone d'intervention, réservation incluse,
   Pro conseillée aux photographes) et signature « sites web pour les indépendants et les artisans » pour eux (boite.ts).
+  30/11 (demande de Broise) : `nEstPasIndependant` (cible.ts, `PAS_INDEPENDANT` + sigles AS/US) écarte sur le NOM les clubs,
+  associations, CCAS / mairies, salles et centres sportifs, agences, écoles, bilans de compétences… : chez Loïc avant toute
+  maquette, en rattrapage au début de chaque passage de Loïc (fiches qualifie / demo_prete), et à l'envoi (premier e-mail
+  « annule »). Page campagne : « maquettes en attente d'envoi » ne compte que les prospects qualifie / demo_prete.
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).

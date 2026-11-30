@@ -30,3 +30,22 @@ export const AVIS_MAX = 30;
 export const RESA = /resalib\.fr|doctolib\.fr|planity\.com|calendly\.com|cal\.com\/|crenolibre\.fr|medoucine\.com|treatwell\.fr|booksy\.com|fresha\.com|simplybook\.|acuityscheduling|setmore\.com|zcal\.co|tidycal|agendize|clicrdv|rdv360|book-online|bookings-checkout|services-page|wix-bookings|webador[^"']*booking|reservation en ligne|réservation en ligne|réserver en ligne|prendre (?:un )?(?:rdv|rendez-vous) en ligne/i;
 /** Tarifs : un montant en euros (de 15 à 499 €) écrit sur la page. */
 export const PRIX = /\b(?:[1-9]\d|[1-4]\d\d)(?:[.,]\d{2})?\s?(?:€|euros?\b|eur\b)/i;
+
+/**
+ * 30/11 (demande de Broise) : fiches Google qui ne sont PAS un indépendant (Sid leur faisait une maquette, puis Coco les
+ * écartait : CCAS, photo-club, association sportive, agence…). Écartées par Loïc dès la recherche, sur le nom.
+ */
+export const PAS_INDEPENDANT = new RegExp([
+  "\\bc\\.?c\\.?a\\.?s\\b", "\\bmairie\\b", "\\bville d[e']", "\\bcommune d[e']", "centre communal", "centre social", "maison de quartier",
+  "\\bm\\.?j\\.?c\\b", "office de tourisme", "\\bassociation\\b", "\\bassos?\\b", "\\bclub\\b", "\\bamicale\\b", "f[ée]d[ée]ration",
+  "\\bcomit[ée]\\b", "\\bligue\\b", "union sportive", "\\bstade\\b", "\\bgymnase\\b", "centre sportif", "complexe sportif", "salle de sport", "basic.?fit", "fitness park",
+  "keep cool", "orange bleue", "neoness", "\\bagence\\b", "\\bagency\\b", "communication", "marketing", "\\blyc[ée]e\\b",
+  "\\bcoll[èe]ge\\b", "[ée]cole", "universit", "\\biut\\b", "\\bcci\\b", "chambre d[e']", "\\bsyndicat\\b", "\\behpad\\b",
+  "h[ôo]pital", "clinique", "bilan de comp[ée]tences", "\\bvae\\b", "orientation scolaire",
+].join("|"), "i");
+
+/** Sigles d'associations sportives en capitales (ASLTT, A.S. Lille…) : sensible à la casse. */
+const SIGLE_ASSO = /^(?:A\.?S\.?|U\.?S\.?)(?:[A-Z]{1,5}\b|\s)/;
+
+export const nEstPasIndependant = (nom: string | null | undefined): boolean =>
+  Boolean(nom && (PAS_INDEPENDANT.test(nom) || SIGLE_ASSO.test(nom.trim())));

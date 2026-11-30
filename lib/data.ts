@@ -490,8 +490,11 @@ export const getVueCampagne = cache(async (id: string): Promise<{
   il14.setHours(0, 0, 0, 0);
   const [statuts, demos, valides, aValider, premiers, relances, recents, vues, couts, interets] = await Promise.all([
     supabase.from("prospects").select("status").eq("campaign_id", id).range(0, 19999),
-    supabase.from("websites").select("id, prospects!inner(campaign_id)", { count: "exact", head: true })
-      .eq("kind", "demo").in("status", ["pret", "publie"]).eq("prospects.campaign_id", id),
+    // 30/11 (Broise : « pas le même nombre de maquettes que d'e-mails prêts ») : seulement les maquettes des prospects
+    // qui attendent leur premier e-mail (plus celles des contactés ni des fiches écartées après coup).
+    supabase.from("websites").select("id, prospects!inner(campaign_id, status)", { count: "exact", head: true })
+      .eq("kind", "demo").in("status", ["pret", "publie"]).eq("prospects.campaign_id", id)
+      .in("prospects.status", ["qualifie", "demo_prete"]),
     supabase.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("status", "valide"),
     supabase.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("status", "a_valider"),
     supabase.from("emails").select("id", { count: "exact", head: true }).eq("campaign_id", id).not("sent_at", "is", null).is("relance_de", null),
