@@ -1,5 +1,6 @@
 // Page « À appeler » (24/11) : les artisans qui ont ouvert leur maquette, du plus chaud au plus froid, avec leur
 // téléphone et un lien vers leur fiche d'appel personnalisée. Données : lib/a-appeler.ts.
+import { estIndependant } from "@/agents/lib/cible";
 import type { Metadata } from "next";
 import Lien from "@/components/lien";
 import { Badge, EmptyState, PageHeader, Panel } from "@/components/ui";
@@ -51,10 +52,13 @@ export default async function AppelerPage() {
     }
   }
   // 24/11 (demande de Broise) : seulement ceux qu'on peut appeler (avec un numéro), et seulement les « chauds ».
-  const appelables = liste.filter((a) => telLien(a.telephone));
+  // 30/11 (demande de Broise : « je ne vais pas les appeler en vrai ») : plus aucun artisan, seulement les photographes
+  // et les coachs. La fiche d'un artisan reste ouvrable par son lien.
+  const appelables = liste.filter((a) => telLien(a.telephone) && estIndependant(a.metier));
   // 24/11 (demande de Broise) : pas ceux qui n'ont pas encore reçu leur relance (ils réapparaissent une fois relancés).
-  const relance = (a: AAppeler) => a.envois.some((e) => e.type === "relance");
-  const chaudsTous = appelables.filter((a) => a.chaud && !a.dernierAppel && a.statut !== "refuse");
+  // 30/11 : sauf ceux qui ont écrit ou sont « intéressés » (ex. Rémi) : ils n'ont jamais de relance mais attendent l'appel.
+  const relance = (a: AAppeler) => a.envois.some((e) => e.type === "relance") || a.aEcrit || a.statut === "interesse";
+  const chaudsTous = appelables.filter((a) => (a.chaud || a.aEcrit || a.statut === "interesse") && !a.dernierAppel && a.statut !== "refuse");
   const chauds = chaudsTous.filter(relance);
   const attendentRelance = chaudsTous.length - chauds.length;
   // 25/11 (demande de Broise) : « Messagerie » et « À rappeler » restent à appeler ; ceux qui ont rouvert leur maquette
@@ -68,7 +72,7 @@ export default async function AppelerPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="À appeler"
-        description="Les prospects (photographes, coachs, artisans) qui ont ouvert leur maquette 2 fois ou plus, ou 45 s au total, et dont on a le numéro, une fois leur relance par e-mail partie. Du plus intéressé au moins intéressé : appelle-les dans l'ordre. Chaque fiche a un script d'appel préparé pour la personne ; ceux qui t'ont déjà écrit ont un script « chaud »." />
+        description="Les photographes et les coachs qui ont ouvert leur maquette 2 fois ou plus, ou 45 s au total, et dont on a le numéro, une fois leur relance par e-mail partie (tout de suite pour ceux qui t'ont écrit). Du plus intéressé au moins intéressé : appelle-les dans l'ordre. Chaque fiche a un script d'appel préparé pour la personne ; ceux qui t'ont déjà écrit ont un script « chaud »." />
       {erreur && <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm">Lecture impossible : {erreur}</p>}
       {rouverts.length > 0 && (
         <Panel title={`Ont rouvert leur maquette après ton appel (${rouverts.length})`}>
