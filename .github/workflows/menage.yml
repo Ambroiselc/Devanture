@@ -1,0 +1,35 @@
+# Ménage de la base (30/11, demande de Broise), voir agents/menage.ts.
+# Lancé quand tests/menage.txt change : SIMULATION (compte seulement) sauf si sa 1re ligne est « appliquer ».
+# Résultat : résumé sous l'exécution (comptes et tailles des tables, aucun nom).
+
+name: Ménage de la base
+
+on:
+  push:
+    branches: [main]
+    paths: [tests/menage.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: menage
+  cancel-in-progress: false
+
+jobs:
+  menage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer
+        run: npm ci --no-audit --no-fund
+      - name: Ménage
+        run: node agents/menage.ts

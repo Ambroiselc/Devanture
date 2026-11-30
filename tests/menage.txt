@@ -1,0 +1,2 @@
+simulation
+30/11 : première simulation du ménage (rien n est supprimé).
