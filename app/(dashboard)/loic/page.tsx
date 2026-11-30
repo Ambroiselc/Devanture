@@ -222,7 +222,7 @@ export default async function LoicPage({ searchParams }: {
                     <span className="block text-muted">1 recherche = jusqu&apos;à 20 fiches · gratuit jusqu&apos;à 1 000 par mois</span>
                   </Field>
                   <Field label="Zone en cours">
-                    Département {depEnCours} <span className="text-muted">({rangDep}<sup>e</sup> sur {DEPARTEMENTS_INDEPENDANTS.length}, toute la France par proximité)</span>
+                    Département {depEnCours} <span className="text-muted">({rangDep}<sup>{rangDep === 1 ? "er" : "e"}</sup> sur {DEPARTEMENTS_INDEPENDANTS.length}, toute la France par proximité)</span>
                   </Field>
                   <Field label="Déjà cherché">
                     <span className="tabular">{rech.length}</span> villes × métiers · <span className="tabular">{retenusTotal}</span> indépendants retenus
