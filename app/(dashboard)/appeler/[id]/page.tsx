@@ -232,7 +232,8 @@ interface MessageFil {
 
 /** Le texte écrit par la personne, sans la citation de notre message (« Le ven. 27 nov. … a écrit : »). */
 function sansCitation(texte: string): string {
-  const coupe = texte.split(/\n\s*(?:Le [^\n]{5,120}a écrit\s*:|On [^\n]{5,120}wrote\s*:|-{2,}\s*Message d'origine|De\s*:\s)/)[0];
+  // La ligne « Le ven. 27 nov. 2026 à 12:48, Ambroise <…> a écrit : » est souvent coupée en deux par la messagerie.
+  const coupe = texte.split(/\n\s*(?:Le\s[\s\S]{5,250}?a\s+écrit\s*:|On\s[\s\S]{5,250}?wrote\s*:|-{2,}\s*Message d'origine|De\s*:\s)/)[0];
   return coupe.split("\n").filter((l) => !/^\s*>/.test(l)).join("\n").trim().slice(0, 600);
 }
 
