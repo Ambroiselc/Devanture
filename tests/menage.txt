@@ -1,2 +1,2 @@
-appliquer
-30/11 14 h 18 : feu vert de Broise pour supprimer (artisans jamais contactés, captures, maquettes archivées jamais envoyées).
+compacter
+30/11 : rendre la place libérée par le ménage (VACUUM FULL) et mettre à jour la description de la campagne.

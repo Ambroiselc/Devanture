@@ -15,10 +15,14 @@ import { connecter } from "./lib/db.ts";
 import { METIERS_INDEPENDANTS } from "./lib/cible.ts";
 import { ajouterResume } from "./lib/sortie-publique.ts";
 
-const appliquer = (() => {
-  try { return readFileSync("tests/menage.txt", "utf8").split("\n")[0].trim().toLowerCase() === "appliquer"; }
-  catch { return false; }
+const premiereLigne = (() => {
+  try { return readFileSync("tests/menage.txt", "utf8").split("\n")[0].trim().toLowerCase(); }
+  catch { return ""; }
 })();
+const appliquer = premiereLigne === "appliquer";
+// 30/11 : « compacter » rend tout de suite la place libérée (VACUUM FULL des tables vidées) et met à jour la description
+// de la campagne des indépendants (toute la France).
+const compacter = premiereLigne === "compacter";
 
 const sql = connecter();
 const indeps = [...METIERS_INDEPENDANTS];
@@ -31,7 +35,23 @@ async function tailles() {
     order by pg_total_relation_size(c.oid) desc limit 12`;
 }
 
+async function compacterBase() {
+  const avant = await tailles();
+  await sql`update public.campaigns set description = 'Nouvelle cible depuis le 26/11 : photographes et coachs sportifs de toute la France, par proximité (Hauts-de-France d''abord), recherche Google par lot.'
+            where name = 'Photographes et coachs'`;
+  for (const t of ["website_captures", "websites", "emails", "prospects", "task_events", "tasks"]) {
+    await sql.unsafe(`vacuum (full, analyze) public.${t}`);
+  }
+  const apres = await tailles();
+  const lignes = ["## Base compactée", "", "| Table | Avant | Après |", "| --- | --- | --- |",
+    ...avant.map((t) => `| ${t.table} | ${t.taille} | ${apres.find((x) => x.table === t.table)?.taille ?? "—"} |`)];
+  const md = lignes.join("\n");
+  console.log(md);
+  ajouterResume(md);
+}
+
 async function main() {
+  if (compacter) return compacterBase();
   const avant = await tailles();
   const lignes: string[] = [`## Ménage de la base — ${appliquer ? "APPLIQUÉ" : "simulation (rien n'est supprimé)"}`, ""];
 
