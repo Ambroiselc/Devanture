@@ -1,2 +1,2 @@
-compacter
-30/11 : rendre la place libérée par le ménage (VACUUM FULL) et mettre à jour la description de la campagne.
+simulation
+30/11 : ménage appliqué puis base compactée (≈ 365 Mo → ≈ 15 Mo). Remettre « appliquer » ou « compacter » en 1re ligne pour relancer.
