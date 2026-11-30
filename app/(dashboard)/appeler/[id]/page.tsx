@@ -12,6 +12,7 @@ import { aAppeler, dateAppel, lignesAppel, telAffiche, telLien, type AAppeler } 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatDate, formatSecondes } from "@/lib/format";
+import { estIndependant } from "@/agents/lib/cible";
 
 export const metadata: Metadata = { title: "Script d'appel" };
 
@@ -222,6 +223,224 @@ function Objections({ a }: { a: AAppeler }) {
   );
 }
 
+
+/** Un message de l'échange par e-mail avec le prospect (30/11 : fiche des intéressés). */
+interface MessageFil {
+  direction: "entrant" | "sortant"; from_name: string | null; body_text: string; summary: string | null;
+  quand: string; status: string;
+}
+
+/** Le texte écrit par la personne, sans la citation de notre message (« Le ven. 27 nov. … a écrit : »). */
+function sansCitation(texte: string): string {
+  const coupe = texte.split(/\n\s*(?:Le [^\n]{5,120}a écrit\s*:|On [^\n]{5,120}wrote\s*:|-{2,}\s*Message d'origine|De\s*:\s)/)[0];
+  return coupe.split("\n").filter((l) => !/^\s*>/.test(l)).join("\n").trim().slice(0, 600);
+}
+
+/** Prénom : 1er mot du nom affiché de ses e-mails (« Remi Dutilleul » → « Rémi » si le nom du prospect l'écrit avec l'accent). */
+function prenomDe(fil: MessageFil[], nom: string): string | null {
+  const brut = fil.find((m) => m.direction === "entrant" && m.from_name)?.from_name?.trim().split(/\s+/)[0];
+  if (!brut || brut.length < 2 || /@/.test(brut)) return null;
+  const sansAccent = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const dansNom = nom.split(/[\s\-–,]+/).find((m) => sansAccent(m) === sansAccent(brut));
+  const p = dansNom ?? brut;
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+}
+
+/** Ce que l'échange dit déjà : formule regardée, prix confirmés, appel demandé. */
+function lireFil(fil: MessageFil[]) {
+  const lui = fil.filter((m) => m.direction === "entrant").map((m) => sansCitation(m.body_text)).join("\n");
+  const formule = /\b(345|pro)\b/i.test(lui) ? "Pro" : /\b(195|390|essentiel|19\s?(?:€|e|euros?))\b/i.test(lui) ? "Essentiel" : null;
+  return { formule, appel: /appel|t[ée]l[ée]phon|s'appeler/i.test(lui) };
+}
+
+function EchangeEmails({ fil }: { fil: MessageFil[] }) {
+  if (!fil.length) return null;
+  return (
+    <Panel title="Votre échange par e-mail (à relire avant d'appeler)">
+      <ul className="divide-y divide-line text-sm">
+        {fil.map((m, i) => (
+          <li key={i} className="space-y-1 px-4 py-3 sm:px-5">
+            <p className="text-xs text-muted">
+              {m.direction === "entrant" ? <span className="font-semibold text-[var(--fg,inherit)]">Lui</span> : <span className="font-semibold">Toi</span>}
+              {" · "}{formatDate(m.quand)}{m.direction === "sortant" && m.status !== "envoye" ? ` · ${m.status}` : ""}
+            </p>
+            {m.direction === "entrant"
+              ? <p className="whitespace-pre-line">« {sansCitation(m.body_text)} »</p>
+              : <p className="text-muted">{m.summary ?? sansCitation(m.body_text).slice(0, 220)}</p>}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/**
+ * 30/11 (demande de Broise, avant l'appel de Rémi) : script pour quelqu'un qui a DÉJÀ répondu et est intéressé (il a
+ * demandé l'appel). Pas de présentation à froid : on reprend l'échange, on comprend son activité, on choisit la formule
+ * et on obtient une seule chose, son accord pour recevoir le lien de paiement. Version photographe / coach (réservation
+ * en ligne, séances, galeries) ou artisan.
+ */
+function ScriptInteresse({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
+  const indep = estIndependant(a.metier);
+  const photographe = a.metier === "Photographe";
+  const prenom = prenomDe(fil, a.nom);
+  const { formule } = lireFil(fil);
+  const lancement = OFFRE_LANCEMENT_OUVERTE;
+  const dernierLui = [...fil].reverse().find((m) => m.direction === "entrant");
+  const services = a.services.map((s) => s.toLowerCase());
+  const site = a.siteActuel?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  const essentiel = lancement ? "195 € de création au lieu de 390" : "390 € de création";
+  const pro = lancement ? "345 € de création au lieu de 690" : "690 € de création";
+  const seance = a.metier === "Coach sportif" ? "séance" : "séance photo";
+
+  return (
+    <Panel title="Script d'appel — il a demandé à être appelé">
+      <div className="divide-y divide-line">
+        <Etape n={1} titre="Ouvrir : c'est lui qui a demandé l'appel">
+          <Dire aide={<>
+            Pas de présentation à froid : il te connaît déjà{dernierLui ? <>, son dernier message date du {formatDate(dernierLui.quand)}</> : null}.
+            Ton but : qu&apos;il reparte avec une formule choisie et l&apos;accord pour recevoir le lien de paiement.
+          </>}>
+            Bonjour{prenom ? ` ${prenom}` : ""}, c&apos;est Ambroise, de Devanture. On s&apos;est écrit au sujet de votre site
+            {a.ville ? <> pour {a.nom.split(/\s[-–]\s/)[0]}</> : null}, et vous m&apos;aviez proposé qu&apos;on s&apos;appelle. C&apos;est un bon moment pour vous ?
+          </Dire>
+        </Etape>
+
+        <Etape n={2} titre="Reprendre là où vous en étiez">
+          <Dire aide="Rappelle en une phrase ce qui est déjà dit par e-mail : il n'a pas à te reposer ses questions.">
+            {formule === "Essentiel"
+              ? <>Vous m&apos;aviez demandé les tarifs, et on avait vu la formule Essentiel : {essentiel}, puis 19 € par mois sans engagement. </>
+              : formule === "Pro"
+                ? <>Vous aviez regardé la formule Pro : {pro}, puis 39 € par mois sans engagement. </>
+                : <>Vous m&apos;aviez demandé mes tarifs, je vous les ai envoyés par e-mail. </>}
+            Avant de parler formule, j&apos;aimerais surtout comprendre comment vous travaillez, pour que le site vous serve vraiment.
+          </Dire>
+        </Etape>
+
+        <Etape n={3} titre={indep ? "Comprendre son activité (laisse-le parler)" : "Comprendre son besoin (laisse-le parler)"}>
+          {indep ? (
+            <>
+              <Dire aide={services.length ? <>Sur sa maquette, tu as mis : {liste(services)}. Note ce qu&apos;il ajoute ou enlève, ce sera la base de son site.</> : undefined}>
+                Aujourd&apos;hui, quelles {seance === "séance" ? "séances" : "séances"} vous font vivre surtout ?{photographe ? " Mariages, familles, événements… ?" : " Individuel, petits groupes, en ligne… ?"} Et lesquelles vous aimeriez faire plus ?
+              </Dire>
+              <Dire>Vos clients vous trouvent comment aujourd&apos;hui : bouche-à-oreille, Instagram, Google… ?</Dire>
+              <Dire aide="C'est LE point fort de l'offre pour lui : s'il prend tout par téléphone ou messages, la réservation en ligne lui fait gagner du temps.">
+                Et quand quelqu&apos;un veut réserver une {seance}, ça se passe comment ? Par téléphone, par message, par e-mail ?
+              </Dire>
+              {site && (
+                <Dire aide={<>Son site actuel : <a href={a.siteActuel!} target="_blank" rel="noopener" className="text-shop hover:underline">{site}</a>. Regarde-le avant l&apos;appel.</>}>
+                  Votre site actuel, qu&apos;est-ce qui vous plaît moins dedans ? Vous arrivez à le mettre à jour vous-même ?
+                </Dire>
+              )}
+            </>
+          ) : (
+            <>
+              <Dire>Aujourd&apos;hui, vos nouveaux clients vous trouvent comment ? Et quels chantiers vous aimeriez avoir plus souvent ?</Dire>
+              {site && <Dire>Votre site actuel ({site}), qu&apos;est-ce qui vous manque dedans ?</Dire>}
+            </>
+          )}
+        </Etape>
+
+        <Etape n={4} titre="Lui montrer ce que ça change pour lui">
+          {indep ? (
+            <Dire aide="Rebondis sur ce qu'il vient de dire (Instagram, téléphone, site difficile à modifier…), pas sur une liste.">
+              Concrètement, sur votre site, la personne voit vos {seance === "séance" ? "séances" : "séances"} et vos photos, choisit sa {seance} et son créneau, et réserve directement :
+              vous recevez la réservation dans votre agenda, sans échanger dix messages.
+              {photographe ? " Chaque type de séance a sa galerie, avec vos vraies photos." : ""} Je crée aussi votre fiche Google, pour qu&apos;on vous trouve en cherchant
+              « {(a.metier ?? "").toLowerCase()} {a.ville ? `à ${a.ville}` : "près de chez moi"} ». Et je m&apos;occupe de tout : les modifications, c&apos;est par e-mail, je les fais pour vous.
+            </Dire>
+          ) : (
+            <Dire>
+              Le site met en avant vos chantiers et votre zone, avec un bouton d&apos;appel et un formulaire de devis, et je crée votre fiche Google.
+              Les modifications, vous me les demandez par e-mail et je m&apos;en occupe.
+            </Dire>
+          )}
+        </Etape>
+
+        <Etape n={5} titre="Choisir la formule ensemble">
+          <Dire aide={<>
+            {photographe && <>Pour un photographe, la Pro est souvent la plus adaptée (une page et une galerie par type de séance) : dis-le une fois, sans insister. </>}
+            S&apos;il veut ne rien avancer : 0 € de départ, puis 55 €/mois (Essentiel) ou 99 €/mois (Pro) pendant 12 mois{lancement ? ", avec le code LANCEMENT : 3 premiers mois à moitié prix" : ""}.
+          </>}>
+            Il y a deux formules. L&apos;Essentiel : une page complète avec vos {indep ? "séances, la réservation en ligne, une galerie de 10 photos" : "prestations, une galerie de 10 photos, le formulaire de devis"} et vos avis Google,
+            {" "}{essentiel}, puis 19 € par mois.{" "}
+            La Pro : jusqu&apos;à 5 pages, {indep ? "une par type de séance avec sa propre galerie, sans limite de photos" : "une par prestation, galerie sans limite"}, je suis votre fiche Google chaque mois,
+            et deux modifications par mois au lieu d&apos;une : {pro}, puis 39 € par mois.
+            {lancement && <> Le tarif de lancement vaut jusqu&apos;au {OFFRE_LANCEMENT_JUSQU_AU} ; en échange, je vous demande juste de pouvoir montrer votre site en exemple.</>}
+            {" "}Laquelle vous parle le plus ?
+          </Dire>
+          <Dire aide="Puis tais-toi et laisse-le choisir.">
+            Dans les deux cas c&apos;est sans engagement, le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
+          </Dire>
+        </Etape>
+
+        <Etape n={6} titre="Conclure : le lien de paiement ce soir">
+          <Dire aide={<>
+            Juste après l&apos;appel : réponds dans le fil de son e-mail (boîte mail) avec un récapitulatif court et le lien de paiement de la formule choisie
+            {lancement ? <> — version <b>« lancement »</b></> : null} (carte « Liens de paiement » de la boîte mail). Puis enregistre le résultat en bas de page.
+            Dès qu&apos;il a payé, il reçoit la page d&apos;accueil où il dépose ses photos{indep ? ", ses tarifs et le lien de son agenda de réservation" : ""}.
+          </>}>
+            Parfait. Je vous envoie ce soir un e-mail avec le récapitulatif et le lien pour régler la création. Dès que c&apos;est fait, vous recevez un lien pour m&apos;envoyer
+            vos photos{indep ? ", vos tarifs si vous voulez les afficher, et vos horaires de séances" : ", votre logo et vos horaires"}. Je prépare le site, je vous l&apos;envoie,
+            et on le met en ligne quand il vous plaît. Ça vous va ?
+          </Dire>
+          <Dire aide="S'il hésite : ne pousse pas. Fixe un jour précis, note-le en bas (« À rappeler »), et envoie quand même le récapitulatif par e-mail.">
+            Bien sûr, prenez le temps d&apos;y réfléchir. Je vous envoie le récapitulatif par e-mail, et je vous rappelle quel soir ?
+          </Dire>
+        </Etape>
+      </div>
+    </Panel>
+  );
+}
+
+function ObjectionsInteresse({ a }: { a: AAppeler }) {
+  const indep = estIndependant(a.metier);
+  return (
+    <Panel title="S'il demande…">
+      <div className="divide-y divide-line">
+        <Objection q="Et la réservation en ligne, ça marche comment ?">
+          {indep ? (
+            <Dire aide="Outil prévu : Cal.com (gratuit pour lui). Il crée son compte, on le relie à son agenda (Google, Apple, Outlook) ; Pedro intègre son lien au site.">
+              Vous indiquez vos types de séances et vos disponibilités une fois. Le client choisit un créneau libre sur votre site, il reçoit une confirmation,
+              et la réservation arrive dans votre agenda habituel. Je vous aide à le mettre en place, c&apos;est gratuit de votre côté.
+            </Dire>
+          ) : <Dire>Pour vous, c&apos;est plutôt le formulaire de devis : la demande arrive directement par e-mail.</Dire>}
+        </Objection>
+        <Objection q="Je peux arrêter quand je veux ?">
+          <Dire>
+            Oui : l&apos;abonnement est sans engagement, vous arrêtez quand vous voulez. Le nom de domaine est à votre nom et je vous le transfère gratuitement si vous partez.
+            Seule exception : la formule à 0 € de départ, qui est sur 12 mois.
+          </Dire>
+        </Objection>
+        <Objection q="Ça prend combien de temps ?">
+          <Dire aide="Ne promets pas de date précise : tout dépend du moment où il envoie ses photos.">
+            Dès que j&apos;ai vos photos et vos infos, je vous prépare une première version. Vous me dites ce que vous voulez changer, et l&apos;abonnement ne commence qu&apos;à la mise en ligne.
+          </Dire>
+        </Objection>
+        <Objection q="Je paie comment ?">
+          <Dire>Par carte ou par prélèvement, avec un lien de paiement sécurisé que je vous envoie par e-mail. Vous recevez une facture à chaque paiement.</Dire>
+        </Objection>
+        <Objection q={a.siteActuel ? "J'ai déjà un site, je fais quoi de l'ancien ?" : "Je n'ai pas encore de photos pro de moi"}>
+          <Dire>
+            {a.siteActuel
+              ? <>Vous pouvez le garder le temps qu&apos;on prépare le nouveau. Si vous avez déjà votre propre nom de domaine, on regarde ensemble pour le reprendre ; sinon j&apos;en réserve un à votre nom.</>
+              : <>Pas de souci : on met vos plus belles réalisations, et la photo de vous est facultative.</>}
+          </Dire>
+        </Objection>
+        <Objection q="Vous avez d'autres clients ?">
+          <Dire aide="Ne mens jamais et n'invente aucun client. Dis-le avec assurance, sans t'excuser.">
+            Je lance Devanture en ce moment{OFFRE_LANCEMENT_OUVERTE ? <>, c&apos;est pour ça que j&apos;ai ce tarif de lancement jusqu&apos;au {OFFRE_LANCEMENT_JUSQU_AU}</> : null}.
+            Vous avez déjà vu mon travail avec votre maquette, et vous ne payez l&apos;abonnement qu&apos;une fois le site validé et en ligne.
+          </Dire>
+        </Objection>
+        <Objection q="Je dois réfléchir / en parler">
+          <Dire>Bien sûr. Je vous envoie le récapitulatif ce soir par e-mail, et je vous rappelle quel soir ?</Dire>
+        </Objection>
+      </div>
+    </Panel>
+  );
+}
+
 export default async function FicheAppel({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ info?: string; erreur?: string }>;
 }) {
@@ -245,6 +464,17 @@ export default async function FicheAppel({ params, searchParams }: {
         <Lien href="/appeler" className="text-shop hover:underline">← Retour à la liste</Lien>
       </div>
     );
+  }
+  // 30/11 : quelqu'un qui a répondu par écrit ou qui est « intéressé » a demandé à parler : script « chaud » et échange e-mail.
+  const interesse = a.statut === "interesse" || a.aEcrit;
+  let fil: MessageFil[] = [];
+  if (interesse) {
+    const { data } = await (await createClient()).from("mailbox_messages")
+      .select("direction, from_name, body_text, summary, status, received_at, sent_at, created_at, category, auto_submitted")
+      .eq("prospect_id", a.prospectId).order("created_at", { ascending: true }).limit(30);
+    fil = ((data ?? []) as (Omit<MessageFil, "quand"> & { received_at: string | null; sent_at: string | null; created_at: string; category: string | null; auto_submitted: boolean })[])
+      .filter((m) => !m.auto_submitted && !["automatique", "spam", "chauffe"].includes(m.category ?? "") && (m.direction === "entrant" || m.status === "envoye"))
+      .map((m) => ({ ...m, quand: (m.direction === "entrant" ? m.received_at : m.sent_at) ?? m.created_at }));
   }
   const tel = telLien(a.telephone);
   const appels = lignesAppel(a.notes);
@@ -292,8 +522,16 @@ export default async function FicheAppel({ params, searchParams }: {
         </div>
       </Panel>
 
+      {interesse && <EchangeEmails fil={fil} />}
+
       <Panel title="Avant d'appeler">
         <ul className="list-disc space-y-1 px-9 py-4 text-sm">
+          {interesse && (
+            <li>
+              <span className="font-medium">C&apos;est lui qui a demandé à te parler</span> : relis votre échange ci-dessus, et garde la carte « Liens de paiement »
+              (<Lien href="/boite" className="text-shop hover:underline">boîte mail</Lien>) ouverte pour lui envoyer le bon lien juste après l&apos;appel.
+            </li>
+          )}
           {rappel && (
             <li>
               <span className="font-medium">Tu lui avais promis de le rappeler</span> ({quandAppel(rappel)}). Relis la note ci-dessus : le script commence par « on s&apos;est parlé… ».
@@ -311,14 +549,16 @@ export default async function FicheAppel({ params, searchParams }: {
               demande-lui simplement ce qu&apos;il en a pensé.
             </li>
           )}
-          <li>Les artisans répondent surtout tôt le matin (7 h 30 – 8 h 30), le midi ou en fin de journée (17 h 30 – 19 h).</li>
+          {!interesse && <li>Les artisans répondent surtout tôt le matin (7 h 30 – 8 h 30), le midi ou en fin de journée (17 h 30 – 19 h).</li>}
           <li>Ouvre sa maquette dans un onglet : tu parleras de ce qu&apos;il a vu.</li>
-          <li>Le but de l&apos;appel n&apos;est pas de vendre en 3 minutes : c&apos;est de savoir ce qu&apos;il en pense et d&apos;obtenir une prochaine étape.</li>
+          {interesse
+            ? <li>Le but de cet appel : qu&apos;il choisisse sa formule et accepte de recevoir le lien de paiement. Écoute d&apos;abord, présente ensuite.</li>
+            : <li>Le but de l&apos;appel n&apos;est pas de vendre en 3 minutes : c&apos;est de savoir ce qu&apos;il en pense et d&apos;obtenir une prochaine étape.</li>}
         </ul>
       </Panel>
 
-      <Script a={a} />
-      <Objections a={a} />
+      {interesse ? <ScriptInteresse a={a} fil={fil} /> : <Script a={a} />}
+      {interesse ? <ObjectionsInteresse a={a} /> : <Objections a={a} />}
 
       <Panel title="Répondeur (20 secondes)">
         <div className="space-y-3 px-4 py-4 sm:px-5">
@@ -330,8 +570,11 @@ export default async function FicheAppel({ params, searchParams }: {
             </p>
           )}
           <Dire aide="Puis coche « Messagerie » en bas et rappelle dans 2 ou 3 jours, à un autre moment de la journée.">
-            Bonjour, c&apos;est Ambroise Le Clerc, de Devanture. Je vous ai envoyé par e-mail une maquette de site faite pour {a.nom}, et j&apos;aurais aimé avoir votre avis.
-            Je vous rappelle dans quelques jours, ou vous pouvez simplement répondre à l&apos;e-mail. Bonne journée !
+            {interesse
+              ? <>Bonjour{prenomDe(fil, a.nom) ? ` ${prenomDe(fil, a.nom)}` : ""}, c&apos;est Ambroise, de Devanture : je vous appelle comme convenu au sujet de votre site.
+                  Je réessaie demain soir, ou répondez-moi simplement par e-mail avec le moment qui vous arrange. Bonne soirée !</>
+              : <>Bonjour, c&apos;est Ambroise Le Clerc, de Devanture. Je vous ai envoyé par e-mail une maquette de site faite pour {a.nom}, et j&apos;aurais aimé avoir votre avis.
+                  Je vous rappelle dans quelques jours, ou vous pouvez simplement répondre à l&apos;e-mail. Bonne journée !</>}
           </Dire>
         </div>
       </Panel>

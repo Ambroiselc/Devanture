@@ -283,6 +283,11 @@
   25/11 (demande de Broise) : le script tient compte des appels déjà notés (`contexteAppels`, page `/appeler/<id>`) :
   dernier appel « À rappeler » → « on s'est parlé le …, je vous rappelle comme prévu » ; « Messagerie » déjà noté → « je vous ai laissé un message le … »
   (jamais de 2e message) ; panneau « Avant d'appeler » prévenu aussi si l'artisan a rouvert sa maquette depuis (à ne pas lui dire).
+  30/11 (demande de Broise, appel de Rémi/Triprod) : fiche « chaude » quand le prospect est `interesse` ou a écrit (`aEcrit`) :
+  panneau « Votre échange par e-mail » (mailbox_messages du prospect, citations coupées par `sansCitation`), `ScriptInteresse`
+  (reprise de l'échange, formule déjà évoquée lue dans ses messages par `lireFil`, découverte de son activité, réservation en ligne,
+  choix Essentiel / Pro, lien de paiement le soir même ; version photographe / coach ou artisan), `ObjectionsInteresse`, répondeur adapté.
+  Lien « 📞 Fiche d'appel » sur le bandeau jaune des intéressés (components/artisans-interesses.tsx, `prospectId` dans lib/interets.ts).
 - Nouvelle cible (26/11, décision de Broise après 504 artisans et 0 intéressé) : photographes et coachs sportifs (`agents/lib/cible.ts`,
   `CIBLE = "independants"`). Loïc automatique → `agents/prospection-independants.ts` (recherche Google « par lot » : Text Search
   avec site, avis, téléphone, 1 requête = 20 fiches, plafond 950/mois ; communes ≥ 8 000 hab. du 59, 62, 80, 02, 60 ; UNE seule campagne « Photographes et coachs » (26/11, demande de Broise), couples métier + commune déjà
