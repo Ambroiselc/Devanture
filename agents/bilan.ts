@@ -12,7 +12,68 @@ const t = (titre: string, rows: Record<string, unknown>[]) => {
   // 18/11 (dépôt public) : les colonnes « artisan » (nom, ville, texte, objet…) ne sortent jamais dans le journal.
   for (const r of rows) lignes.push(Object.entries(r).map(([k, v]) => (colonneSensible(k) ? "•" : v instanceof Date ? v.toISOString() : String(v))).join(" | "));
 };
+// 1/12 (demande de Broise) : fournisseur de la boîte e-mail d'un prospect, d'après son domaine (adresses grand public)
+// ou son MX (domaine propre : qui héberge la boîte). Rien n'est enregistré : calculé à chaque bilan.
+const FOURNISSEURS_PUBLICS: [RegExp, string][] = [
+  [/^(gmail|googlemail)\.com$/, "Gmail"], [/^(orange|wanadoo)\.fr$/, "Orange / Wanadoo"], [/^(free|aliceadsl)\.fr$/, "Free"],
+  [/^(sfr|neuf)\.fr$|^cegetel\.net$|^club-internet\.fr$/, "SFR"], [/^bbox\.fr$/, "Bouygues"], [/^laposte\.net$/, "La Poste"],
+  [/^(hotmail|outlook|live|msn)\./, "Outlook / Hotmail"], [/^(yahoo|ymail)\./, "Yahoo"], [/^(icloud|me|mac)\.com$/, "iCloud"],
+  [/^(proton\.me|protonmail\.com)$/, "Proton"], [/^gmx\./, "GMX"],
+];
+const FOURNISSEURS_MX: [RegExp, string][] = [
+  [/google\.com$|googlemail\.com$/, "Google Workspace (domaine propre)"], [/outlook\.com$/, "Microsoft 365 (domaine propre)"],
+  [/ovh\.net$/, "OVH (domaine propre)"], [/ionos\.|1and1\./, "Ionos (domaine propre)"], [/orange\.fr$/, "Orange (domaine propre)"],
+  [/gandi\.net$/, "Gandi (domaine propre)"], [/o2switch\.net$/, "o2switch (domaine propre)"], [/zoho\./, "Zoho (domaine propre)"],
+  [/hostinger\.|titan\.email$/, "Hostinger (domaine propre)"], [/wix|mailgun|mx\.cloudflare\.net$/, "Autre (renvoi d'e-mails)"],
+];
+const cacheFournisseur = new Map<string, string>();
+async function fournisseurBoite(domaine: string): Promise<string> {
+  for (const [re, nom] of FOURNISSEURS_PUBLICS) if (re.test(domaine)) return nom;
+  if (!cacheFournisseur.has(domaine)) {
+    let nom = "Domaine sans MX";
+    try {
+      const { resolveMx } = await import("node:dns/promises");
+      const mx = (await resolveMx(domaine)).sort((x, y) => x.priority - y.priority)[0]?.exchange.toLowerCase() ?? "";
+      if (mx) nom = FOURNISSEURS_MX.find(([re]) => re.test(mx))?.[1] ?? "Autre hébergeur (domaine propre)";
+    } catch { /* domaine sans MX */ }
+    cacheFournisseur.set(domaine, nom);
+  }
+  return cacheFournisseur.get(domaine)!;
+}
+
 try {
+  // 1/12 (demande de Broise) : ouvertures chez les photographes, par fournisseur de boîte, + résumé photographes / coachs.
+  {
+    const lignesP = await sql<{ category: string; domaine: string; ouvert: boolean; vues: number; duree: number; relance: boolean; repondu: boolean; interesse: boolean }[]>`
+      with c as (select distinct e.prospect_id from public.emails e where e.sent_at is not null and e.is_demo = false)
+      select p.category, split_part(lower(p.email), '@', 2) domaine, coalesce(w.vues, 0) > 0 ouvert, coalesce(w.vues, 0)::int vues,
+             coalesce((select sum(v.duree_s) from public.maquette_visites v where v.website_id = w.id), 0)::int duree,
+             exists (select 1 from public.emails r where r.prospect_id = p.id and r.relance_de is not null and r.sent_at is not null) relance,
+             exists (select 1 from public.mailbox_messages m where m.prospect_id = p.id and m.direction = 'entrant'
+                     and coalesce(m.category, '') not in ('automatique', 'spam', 'chauffe')) repondu,
+             p.status = 'interesse' interesse
+      from c join public.prospects p on p.id = c.prospect_id
+      join public.campaigns ca on ca.id = p.campaign_id and ca.name = 'Photographes et coachs'
+      left join public.websites w on w.prospect_id = p.id and w.kind = 'demo'`;
+    const par = new Map<string, { n: number; o: number; r: number; vues: number; duree: number }>();
+    for (const l of lignesP.filter((x) => x.category === "Photographe")) {
+      const f = await fournisseurBoite(l.domaine);
+      const x = par.get(f) ?? { n: 0, o: 0, r: 0, vues: 0, duree: 0 };
+      x.n++; if (l.ouvert) x.o++; if (l.relance) x.r++; x.vues += l.vues; x.duree += l.duree;
+      par.set(f, x);
+    }
+    t("Photographes : ouvertures par fournisseur de boîte (fournisseur | contactés | maquette ouverte | % | ouvertures | temps total s | relancés)",
+      [...par].sort((a, b) => b[1].n - a[1].n).map(([f, x]) => ({
+        fournisseur: f, contactes: x.n, ouverts: x.o, pourcent: `${((100 * x.o) / x.n).toFixed(0)} %`, vues: x.vues, duree_s: x.duree, relances: x.r,
+      })));
+    t("Photographes et coachs : résumé (métier | contactés | maquette ouverte | % | relancés | ont répondu, hors réponses automatiques | intéressés)",
+      ["Photographe", "Coach sportif"].map((m) => {
+        const l = lignesP.filter((x) => x.category === m);
+        const o = l.filter((x) => x.ouvert).length;
+        return { metier: m, contactes: l.length, ouverts: o, pourcent: l.length ? `${((100 * o) / l.length).toFixed(0)} %` : "-",
+          relances: l.filter((x) => x.relance).length, repondu: l.filter((x) => x.repondu).length, interesses: l.filter((x) => x.interesse).length };
+      }));
+  }
   t("Prospects par statut (hors fictifs)", await sql`
     select status, count(*)::int n, count(*) filter (where email is not null)::int avec_email
     from public.prospects where is_demo = false group by 1 order by 2 desc`);
