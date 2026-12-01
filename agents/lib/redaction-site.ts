@@ -18,6 +18,7 @@ const USD_EN_EUR = 0.95;
 const coutEur = (entree: number, sortie: number) =>
   Math.round(((entree * PRIX_ENTREE_USD + sortie * PRIX_SORTIE_USD) / 1e6) * USD_EN_EUR * 1e6) / 1e6;
 import type { ContenuDemo, ServiceDemo } from "./demo-artisan-pro.ts";
+import { CONSIGNES_HUMAINES } from "./humain.ts";
 
 export interface Usage { tokensEntree: number; tokensSortie: number; coutEur: number }
 
@@ -183,6 +184,8 @@ Règle absolue : n'invente AUCUN fait. Pas d'année de création, pas d'ancienne
 - afficher_adresse : false si le client demande de ne pas montrer son adresse (ou travaille depuis chez lui et le dit), true sinon.
 - description : la description pour Google, 130 à 155 caractères : métier, commune, prestations principales, demande de devis.
 - pages : exactement le nombre demandé (« nb_pages », parfois 0). Une page pour chacune de ses prestations principales (prestation = index dans services). titre ≤ 60 caractères. paragraphes = 2 ou 3 paragraphes de 2 à 4 phrases : en quoi consiste la prestation pour le client, comment se passe l'intervention en général (visite, devis écrit, travaux, nettoyage), et l'invitation à demander un devis. Général et exact, sans fait inventé.
+
+${CONSIGNES_HUMAINES}
 
 Réponds uniquement avec l'outil « rediger_site ».`;
 
@@ -400,6 +403,8 @@ Règle absolue : n'invente AUCUN fait. Pas d'année de début, pas d'ancienneté
 - telephone : son numéro au format « 06 12 34 56 78 », ou null.
 - description : la description pour Google, 130 à 155 caractères : métier, commune, prestations principales, réservation en ligne.
 - pages : exactement le nombre demandé (« nb_pages », parfois 0). Une page pour chacune de ses prestations principales (prestation = index dans prestations). titre ≤ 60 caractères. paragraphes = 2 ou 3 paragraphes de 2 à 4 phrases : ce qu'apporte la prestation, comment se passe une séance en général (prise de contact, préparation, séance, suite), et l'invitation à réserver. Général et exact, sans fait inventé.
+
+${CONSIGNES_HUMAINES}
 
 Réponds uniquement avec l'outil « rediger_site_independant ».`;
 

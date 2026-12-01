@@ -1,6 +1,7 @@
 // Style d'écriture commun aux e-mails rédigés par les agentes (Valérie, Inès) :
 // simple, fluide, phrases courtes mais reliées entre elles (27/10 : « une idée par phrase » donnait un texte haché,
 // qui faisait liste lui aussi). Longueur et énumérations vérifiées aussi par le code après la rédaction.
+import { CONSIGNES_HUMAINES } from "./humain.ts";
 
 export const STYLE_SIMPLE = `Style (très important) : écris simplement, comme si tu parlais à l'artisan.
 - Des phrases courtes : 15 mots environ, jamais plus de 20.
@@ -8,7 +9,9 @@ export const STYLE_SIMPLE = `Style (très important) : écris simplement, comme 
 - Jamais plus de deux phrases très courtes d'affilée sans mot de liaison.
 - Jamais d'énumération de plus de deux éléments dans une même phrase. Exemple interdit : « Elle présente vos prestations, votre zone d'intervention et un bouton pour demander un devis, et elle s'affiche bien sur téléphone. » Écris plutôt : « On y trouve vos prestations et votre zone d'intervention. Vos clients peuvent vous demander un devis en un clic. Elle s'affiche aussi très bien sur téléphone. »
 - Des mots de tous les jours, sans jargon (pas de « responsive », « référencement », « visibilité en ligne », « digital »).
-- Le texte doit se lire d'une traite, à voix haute, sans reprendre son souffle.`;
+- Le texte doit se lire d'une traite, à voix haute, sans reprendre son souffle.
+
+${CONSIGNES_HUMAINES}`;
 
 const MAX_MOTS = 20;
 

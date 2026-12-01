@@ -8,6 +8,7 @@ import { variantes } from "./habillage.ts";
 import { imgPhotoMetier, photosChantiers } from "./photo-metier.ts";
 import { ancre, champPiege, horairesHtml, imgPhoto, lienTel, piedReel, scriptDevis, teteSeo } from "./site-reel.ts";
 import { avecCadrage } from "./cadrage.ts";
+import { humaniserContenu } from "./humain.ts";
 
 /** Palettes du style chaleureux. La 0 est celle d'origine (brique et mousse). */
 const PALETTES = [
@@ -21,9 +22,9 @@ const PALETTES = [
 
 /** Paires de polices. `gras` : graisse des grands titres (certaines polices n'existent qu'en une graisse). */
 const POLICES = [
-  { url: "Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700", titre: "Bricolage Grotesque", texte: "Nunito Sans", gras: 800, gras3: 600 },
-  { url: "Fraunces:opsz,wght@9..144,600;9..144,800&family=Mulish:wght@400;700", titre: "Fraunces", texte: "Mulish", gras: 800, gras3: 600 },
-  { url: "DM+Serif+Display&family=DM+Sans:opsz,wght@9..40,400;9..40,700", titre: "DM Serif Display", texte: "DM Sans", gras: 400, gras3: 400 },
+  { url: "Familjen+Grotesk:wght@600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700", titre: "Familjen Grotesk", texte: "Nunito Sans", gras: 700, gras3: 600 },
+  { url: "Literata:wght@600;800&family=Mulish:wght@400;700", titre: "Literata", texte: "Mulish", gras: 800, gras3: 600 },
+  { url: "Spectral:wght@500;600&family=Public+Sans:wght@400;700", titre: "Spectral", texte: "Public Sans", gras: 600, gras3: 500 },
 ];
 
 function e(texte: string | null | undefined): string {
@@ -41,7 +42,7 @@ function initiales(nom: string): string {
 
 /** 27/11 : toutes les maquettes reçoivent la feuille de cadrage des photos (agents/lib/cadrage.ts). */
 export function renderArtisanChaleureux(c: ContenuDemo): string {
-  return avecCadrage(renderArtisanChaleureuxSansCadrage(c));
+  return avecCadrage(renderArtisanChaleureuxSansCadrage(humaniserContenu(c))); // 1/12 : marqueurs d'IA retirés
 }
 
 function renderArtisanChaleureuxSansCadrage(c: ContenuDemo): string {

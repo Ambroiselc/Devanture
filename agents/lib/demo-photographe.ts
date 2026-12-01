@@ -29,9 +29,9 @@ export interface DonneesPhotographe {
 
 const POLICES = [
   null,
-  { titre: "Cormorant Garamond", texte: "Jost", url: "Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@300;400;500" },
-  { titre: "Bebas Neue", texte: "Montserrat", url: "Bebas+Neue&family=Montserrat:wght@300;400;600" },
-  { titre: "Cormorant Garamond", texte: "Lora", url: "Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Lora:wght@400;500" },
+  { titre: "EB Garamond", texte: "Albert Sans", url: "EB+Garamond:ital,wght@0,400;0,500;1,400&family=Albert+Sans:wght@300;400;500" },
+  { titre: "Bebas Neue", texte: "Public Sans", url: "Bebas+Neue&family=Public+Sans:wght@300;400;600" },
+  { titre: "Newsreader", texte: "Lora", url: "Newsreader:ital,wght@0,400;0,500;1,400;1,500&family=Lora:wght@400;500" },
 ] as const;
 
 function e(texte: string | null | undefined): string {
@@ -129,7 +129,7 @@ export function renderPhotographe(d: DonneesPhotographe): string {
 </section>
 <section id="prestations" class="band prest">
   <h2>Prestations</h2>
-  <p class="intro2">Chaque séance est préparée avec vous : le lieu, la lumière, le moment.</p>
+  <p class="intro2">On prépare la séance ensemble, avant le jour J.</p>
   <div class="liste">${prestations.map((x) => `<div class="item"><h3>${e(x.titre)}</h3><p>${e(x.description)}</p><div class="bas">${tarif}<a href="#reserver" class="lien">Réserver</a></div></div>`).join("")}</div>
 </section>`;
   } else if (m === 2) {

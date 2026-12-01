@@ -33,6 +33,7 @@ import { relire as relireCoco, type BilanRelecture, renvois } from "./lib/coco.t
 import { quotaResend, rythmeBoite, rythmeDuJour, vagueDuMoment, VAGUES_PAR_JOUR, DEBUT_VAGUES, type Rythme, type Sante } from "./lib/rythme-envoi.ts";
 import { envoyerDepuis, expediteurPour, fermerTransports, lireBoites, releverBoites, type Boite } from "./lib/boites-envoi.ts";
 import { ajouterResume } from "./lib/sortie-publique.ts";
+import { humaniser } from "./lib/humain.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -166,6 +167,8 @@ function alignerDomaine(texte: string, boite: Boite): string {
 
 /** Envoie par le canal choisi. Renvoie l'identifiant chez Resend, ou le Message-ID pour une boîte. */
 async function envoyer(canal: { cle: string; boite: Boite | null }, c: Contenu, env: { cle?: string; expediteur: string; repondreA: string | null }) {
+  // 1/12 (demande de Broise) : plus aucun marqueur d'IA visible (tirets longs, guillemets typographiques, émojis…).
+  c = { ...c, objet: humaniser(c.objet), texte: humaniser(c.texte) };
   if (canal.boite && await domaineServi(canal.boite.adresse.split("@")[1])) {
     c = { ...c, texte: alignerDomaine(c.texte, canal.boite), lien: alignerDomaine(c.lien, canal.boite) };
   }

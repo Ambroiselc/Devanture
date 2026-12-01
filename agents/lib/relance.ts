@@ -20,7 +20,7 @@ export function texteRelance(entreprise: string): string {
   return [
     "Bonjour,",
     "",
-    `Je me permets de revenir vers vous au sujet de la maquette de site que j'ai préparée pour ${entreprise}.`,
+    `Petit rappel au sujet de la maquette de site que j'ai préparée pour ${entreprise}.`,
     "",
     "Elle est toujours en ligne, ici :",
     "",

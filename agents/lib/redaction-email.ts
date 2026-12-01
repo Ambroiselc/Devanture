@@ -6,6 +6,7 @@ import { coutEur, MODELE } from "./haiku.ts";
 import { VARIANTES, type Variante } from "./variantes-email.ts";
 import { phrasesTropLongues, STYLE_SIMPLE } from "./style.ts";
 import { estIndependant } from "./cible.ts";
+import { ticsIA } from "./humain.ts";
 
 export { VARIANTES, type Variante };
 
@@ -127,10 +128,14 @@ export async function redigerEmail(a: InfosEmail, variante: Variante, consignes:
   let tokensEntree = 0;
   let tokensSortie = 0;
   let aCouper: string[] = [];
+  let tics: string[] = [];
   for (let essai = 0; essai < 2; essai++) {
     const message = essai === 0 ? donnees : {
       ...donnees,
-      a_corriger: `Ces phrases sont trop longues ou font une liste. Réécris l'e-mail : phrases courtes (15 mots environ) mais reliées entre elles (mais, donc, du coup…), jamais plus de deux éléments à la suite, sans faire l'inventaire de la maquette : ${aCouper.join(" / ")}`,
+      a_corriger: [
+        aCouper.length ? `Ces phrases sont trop longues ou font une liste. Réécris l'e-mail : phrases courtes (15 mots environ) mais reliées entre elles (mais, donc, du coup…), jamais plus de deux éléments à la suite, sans faire l'inventaire de la maquette : ${aCouper.join(" / ")}` : "",
+        tics.length ? `Ton texte sonne comme écrit par une IA (${tics.join(", ")}). Réécris-le comme une vraie personne, avec des mots simples, sans ces tournures.` : "",
+      ].filter(Boolean).join("\n"),
     };
     const res = await httpClaude(
       "https://api.anthropic.com/v1/messages",
@@ -159,7 +164,9 @@ export async function redigerEmail(a: InfosEmail, variante: Variante, consignes:
     s = data.content.find((c) => c.type === "tool_use")?.input;
     if (!s) throw new Error("API Claude : réponse sans e-mail.");
     aCouper = phrasesTropLongues(String(s.texte ?? ""));
-    if (aCouper.length === 0) break;
+    // 1/12 : tics d'IA que le code ne corrige pas tout seul (le tiret long, l'émoji et le gras sont corrigés à l'envoi).
+    tics = ticsIA(`${s.objet ?? ""}\n${s.texte ?? ""}`).filter((t) => !["tiret long", "émoji", "gras"].includes(t));
+    if (aCouper.length === 0 && tics.length === 0) break;
   }
   if (!s) throw new Error("API Claude : réponse sans e-mail.");
 

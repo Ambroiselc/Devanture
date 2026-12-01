@@ -336,6 +336,18 @@
   courte), affiché sur /loic. Page /loic (1/12, demande de Broise) : tant que CIBLE = "independants", plus rien sur les
   artisans (lancement à la main, métiers, communes, fiches Google, scores, consignes) ; les réglages n'enregistrent alors que
   le nom, « Actif » et « Lancement automatique » (saveLoicSettings, sans champ `limite`).
+- Pas de marqueurs d'IA visibles (1/12, demande de Broise : « qu'un humain ne puisse pas penser que c'est fait par IA ») :
+  `agents/lib/humain.ts`. `CONSIGNES_HUMAINES` (tics interdits : tiret long, listes de trois, « ce n'est pas X, c'est Y »,
+  mots gonflés, « n'hésitez pas », « je me permets », émojis…) dans STYLE_SIMPLE (Valérie, Inès), Sid (redaction-independant.ts,
+  redaction-demo.ts) et Pedro (redaction-site.ts). `ticsIA` : Valérie réécrit une fois si un tic que le code ne sait pas
+  corriger reste ; Coco corrige les tournures qui sentent l'IA. `humaniser` (par le code, sans changer le sens) : à l'envoi
+  (envoi.ts `envoyer`, boite.ts) tirets longs → virgules, « » → "", apostrophes droites, … → ..., émojis et gras retirés,
+  ligne « — » des mentions → « -- » ; `humaniserContenu` à l'affichage des maquettes (renderIndependant, renderArtisanPro,
+  renderArtisanChaleureux : vaut aussi pour les anciennes). Polices « IA » remplacées (Inter, Fraunces, Playfair, DM Sans/Serif,
+  Sora, Inter Tight, JetBrains Mono, Cormorant, Jost, Montserrat, Space Grotesk, Bricolage) par EB Garamond, Newsreader,
+  Literata, Spectral, Petrona, Archivo, Familjen Grotesk, Schibsted Grotesk, Albert Sans, Public Sans, Onest (ne pas
+  reprendre Inter, Space Grotesk, Instrument Serif, Geist, Syne, Fraunces). Plus de « // » ni de police « code » (coach
+  « Méthode »), plus de barre de progression en dégradé ni d'en-tête en verre dépoli (moderne.ts), relance « Petit rappel… ».
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).

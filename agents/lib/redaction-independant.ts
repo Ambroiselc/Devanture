@@ -3,6 +3,7 @@
 import { httpClaude } from "./http.ts";
 import { coutEur, MODELE } from "./haiku.ts";
 import type { ContenuIndependant, MetierIndependant } from "./demo-independant.ts";
+import { CONSIGNES_HUMAINES } from "./humain.ts";
 
 export interface InfosIndependant {
   nom: string;
@@ -27,6 +28,8 @@ Appuie-toi d'abord sur le texte de son site actuel (ses vraies prestations, sa s
 - prestations : 4 prestations (celles de son site si possible). titre ≤ 28 caractères, description = 1 phrase de 50 à 110 caractères. Jamais de prix ni de durée inventée.
 - apropos : 2 phrases, 150 à 300 caractères, à la première personne, sans fait inventé.
 - zone : 5 à 7 communes, choisies UNIQUEMENT dans la liste fournie, sa commune en premier.
+
+${CONSIGNES_HUMAINES}
 
 Réponds uniquement avec l'outil « rediger_demo ».`;
 

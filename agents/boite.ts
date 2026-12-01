@@ -26,6 +26,7 @@ import { assemblerReponse, MODELE, traiterMessage, type Categorie } from "./lib/
 import { phrasesTropLongues } from "./lib/style.ts";
 import { lireBoites, releverBoites } from "./lib/boites-envoi.ts";
 import { ajouterResume } from "./lib/sortie-publique.ts";
+import { humaniser } from "./lib/humain.ts";
 
 const RESEND = "https://api.resend.com/emails";
 const MAX_TRI = 40; // e-mails triés au plus par passage
@@ -417,7 +418,7 @@ async function envoyer(sql: Sql, taskId: string): Promise<void> {
         continue;
       }
       // La réponse cite le message reçu, comme une messagerie classique.
-      let texte = m.body_text;
+      let texte = humaniser(m.body_text); // 1/12 : plus de marqueurs d'IA visibles
       if (m.recu_texte) {
         const date = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" }).format(new Date(m.recu_date ?? Date.now()));
         const cite = sansCitation(m.recu_texte).slice(0, 2000).split("\n").map((l) => `> ${l}`).join("\n");
@@ -435,7 +436,7 @@ async function envoyer(sql: Sql, taskId: string): Promise<void> {
           from: expediteur,
           to: [m.to_email],
           ...(repondreA ? { reply_to: m.prospect_id ? adresseReponse(repondreA, m.prospect_id) : repondreA } : {}),
-          subject: m.subject,
+          subject: humaniser(m.subject),
           text: texte,
           html: versHtml(texte),
           headers: enTetes,

@@ -14,6 +14,7 @@ import { variantes, type Habillage } from "./habillage.ts";
 import { imgPhotoMetier, photosChantiers } from "./photo-metier.ts";
 import { ancre, champPiege, horairesHtml, imgPhoto, lienTel, piedReel, scriptDevis, teteSeo, type Reel } from "./site-reel.ts";
 import { avecCadrage } from "./cadrage.ts";
+import { humaniserContenu } from "./humain.ts";
 
 export const MODELE_DEMO = "artisan-pro";
 
@@ -67,7 +68,7 @@ const PALETTES = [
 const POLICES = [
   { url: "Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600", titre: "Archivo", texte: "Source Sans 3" },
   { url: "Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;600", titre: "Barlow Condensed", texte: "Barlow" },
-  { url: "Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600", titre: "Space Grotesk", texte: "IBM Plex Sans" },
+  { url: "Schibsted+Grotesk:wght@500;700&family=Public+Sans:wght@400;600", titre: "Schibsted Grotesk", texte: "Public Sans" },
   { url: "Outfit:wght@500;700;800&family=Work+Sans:wght@400;600", titre: "Outfit", texte: "Work Sans" },
 ];
 
@@ -85,7 +86,7 @@ const aCompleter = (texte: string) => `<span class="todo">${e(texte)}</span>`;
 
 /** 27/11 : toutes les maquettes reçoivent la feuille de cadrage des photos (agents/lib/cadrage.ts). */
 export function renderArtisanPro(c: ContenuDemo): string {
-  return avecCadrage(renderArtisanProSansCadrage(c));
+  return avecCadrage(renderArtisanProSansCadrage(humaniserContenu(c))); // 1/12 : marqueurs d'IA retirés
 }
 
 function renderArtisanProSansCadrage(c: ContenuDemo): string {

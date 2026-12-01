@@ -9,12 +9,9 @@ const CSS = `
 <style id="dv-moderne">
 :root{--dv-ease:cubic-bezier(.2,.7,.2,1)}
 html{scroll-behavior:smooth}
-/* Barre de progression de lecture, tout en haut */
-#dv-progres{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);z-index:9998;
-  background:linear-gradient(90deg,var(--brick,var(--amber,#c0563b)),var(--moss,var(--ink,#234)));pointer-events:none}
-/* En-tête en verre dépoli */
-header{background:rgba(255,255,255,.82)!important;-webkit-backdrop-filter:saturate(1.6) blur(12px);
-  backdrop-filter:saturate(1.6) blur(12px);transition:box-shadow .3s}
+/* 1/12 (demande de Broise : plus de marqueurs d'IA) : plus de barre de progression en dégradé ni d'en-tête en verre
+   dépoli, deux effets typiques des pages générées. L'en-tête garde seulement une ombre quand on descend. */
+header{transition:box-shadow .3s}
 header.dv-ombre{box-shadow:0 6px 24px rgba(0,0,0,.08)}
 /* Arrivée du haut de page, en cascade */
 .dv-js .hero h1,.dv-js .hero .lead,.dv-js .hero .ctas,.dv-js .hero .hello,.dv-js .hero .eyebrow{opacity:0;transform:translateY(18px);
@@ -77,11 +74,9 @@ const JS = `
 <script id="dv-moderne-js">(function(){
 var reduit=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.documentElement.classList.add("dv-js");
-/* Barre de progression + ombre de l'en-tête */
-var barre=document.createElement("div");barre.id="dv-progres";document.body.appendChild(barre);
+/* Ombre de l'en-tête */
 var tete=document.querySelector("header");
-function auDefilement(){var h=document.documentElement;var max=h.scrollHeight-h.clientHeight;
-  barre.style.transform="scaleX("+(max>0?h.scrollTop/max:0)+")";if(tete)tete.classList.toggle("dv-ombre",h.scrollTop>10)}
+function auDefilement(){var h=document.documentElement;if(tete)tete.classList.toggle("dv-ombre",h.scrollTop>10)}
 addEventListener("scroll",auDefilement,{passive:true});auDefilement();
 /* Galerie des chantiers qui défile toute seule (les cases sont doublées pour boucler sans saut) */
 document.querySelectorAll("#realisations .works").forEach(function(w){

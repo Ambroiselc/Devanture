@@ -22,10 +22,10 @@ export const COULEURS_COACH = [
 ] as const;
 
 const POLICES = [
-  { titre: "Hanken Grotesk", texte: "Hanken Grotesk", url: "Hanken+Grotesk:wght@400;500;600;700" },
-  { titre: "Fraunces", texte: "Inter", url: "Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600" },
-  { titre: "Sora", texte: "Inter", url: "Sora:wght@500;600;700&family=Inter:wght@400;500;600" },
-  { titre: "Inter Tight", texte: "Inter", url: "Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500" },
+  { titre: "Archivo", texte: "Archivo", url: "Archivo:wght@400;500;600;700" },
+  { titre: "Petrona", texte: "Albert Sans", url: "Petrona:wght@400;500&family=Albert+Sans:wght@400;500;600" },
+  { titre: "Familjen Grotesk", texte: "Public Sans", url: "Familjen+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600" },
+  { titre: "Schibsted Grotesk", texte: "Onest", url: "Schibsted+Grotesk:wght@500;600;700&family=Onest:wght@400;500;600" },
 ] as const;
 
 export interface DonneesCoach {
@@ -66,7 +66,7 @@ export function renderCoach(d: DonneesCoach): string {
   const motFormules = mental ? "Accompagnements" : "Formules";
   const titreFormules = mental ? "Les accompagnements" : "Les formules";
   const introFormules = mental
-    ? "Un accompagnement adapté à votre situation et à vos objectifs, à votre rythme."
+    ? "Un suivi adapté à votre situation et à vos objectifs."
     : "Des séances adaptées à votre niveau et à votre objectif, au rythme qui vous convient.";
   const verbe = "Réserver un créneau";
   const [debut, fin] = accrocheEnDeux(c.accroche);
@@ -89,7 +89,7 @@ export function renderCoach(d: DonneesCoach): string {
   </div>`;
   const resa = `<section id="reserver" class="band resa">
   <div class="resa-txt">
-    ${m === 3 ? `<p class="lab">// Réservation</p>` : m === 0 || m === 2 ? `<p class="sur">Réservation en ligne</p>` : ""}
+    ${m === 3 ? `<p class="lab">Réservation</p>` : m === 0 || m === 2 ? `<p class="sur">Réservation en ligne</p>` : ""}
     <h2>Réservez votre séance en ligne</h2>
     <p>Vos clients choisissent leur créneau en deux clics, même à 23 h, et reçoivent un rappel la veille.</p>
     <ol class="etapes"><li>Choisir ${mental ? "l'accompagnement" : "la formule"}</li><li>Choisir le créneau</li><li>Confirmer, c'est réservé</li></ol>
@@ -103,7 +103,7 @@ export function renderCoach(d: DonneesCoach): string {
   const zone = `<div class="zone">${c.zone.map((z) => `<span>${e(z)}</span>`).join("")}</div>`;
   const apropos = `<section id="apropos" class="band apropos">
   <figure class="portrait"><div>${img(portrait, 800, "Photo d'illustration")}</div><figcaption>Photo d'illustration : votre portrait prendra sa place.</figcaption></figure>
-  <div>${m === 3 ? `<p class="lab">// À propos</p>` : m === 0 || m === 2 ? `<p class="sur">À propos</p>` : ""}<h2>${m === 1 ? "Qui suis-je ?" : "À propos"}</h2><p>${e(c.apropos)}</p>${zone}</div>
+  <div>${m === 3 ? `<p class="lab">À propos</p>` : m === 0 || m === 2 ? `<p class="sur">À propos</p>` : ""}<h2>${m === 1 ? "Qui suis-je ?" : "À propos"}</h2><p>${e(c.apropos)}</p>${zone}</div>
 </section>`;
   const contact = `<!--contact-->
 <section id="contact" class="band contact">
@@ -203,20 +203,20 @@ export function renderCoach(d: DonneesCoach): string {
   </div>
   <div class="droite">
     <div class="grande">${img(horizontale(ph[0]), 1600, `Photo d'illustration : ${c.metier}`)}</div>
-    <p class="lab">// ${sur}</p>
+    <p class="lab">${sur}</p>
     <h1>${e(c.accroche)}</h1>
     <div class="trio">${trio.map(([t, x]) => `<div><h3>${t}</h3><p>${x}</p></div>`).join("")}</div>
   </div>
 </section>
 <hr class="regle">
 <section id="prestations" class="band">
-  <p class="lab">// ${motFormules}</p>
+  <p class="lab">${motFormules}</p>
   <h2>${titreFormules}</h2>
   <p class="intro2">${introFormules}</p>
   <div class="lignes">${prestations.map((x, i) => `<div class="ligne"><span class="n">${String(i + 1).padStart(2, "0")}</span><h3>${e(x.titre)}</h3><p>${e(x.description)}</p>${tarif}<a href="#reserver" class="lien">Réserver</a></div>`).join("")}</div>
 </section>
 <section id="galerie" class="band" style="padding-top:0">
-  <p class="lab">// En images</p>
+  <p class="lab">En images</p>
   <div class="cadres">${galerie.slice(1).map((id, i) => `<figure><div>${img(id, 700, `Photo d'illustration ${i + 1}`)}</div><figcaption>Exemple ${i + 1}</figcaption></figure>`).join("")}</div>
   ${legende}
 </section>`;
@@ -318,9 +318,9 @@ mark{background:var(--acc);color:var(--acct);padding:0 .16em;border-radius:6px;-
 @media(max-width:820px){.hero{grid-template-columns:1fr;min-height:0}.hero .photo{height:52vh}.ncartes{grid-template-columns:1fr}.rangee{grid-template-columns:1fr 1fr}}`,
     // 3 Méthode
     `h1,h2,h3{font-weight:600;letter-spacing:-.025em}
-.lab,.ag-tete span,.todo{font-family:"JetBrains Mono",ui-monospace,monospace;letter-spacing:.02em}
+.lab,.ag-tete span,.todo{font-family:"${pol.titre}",sans-serif;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:.78em}
 .lab{margin:0 0 12px;font-size:12px;text-transform:uppercase;color:var(--doux)}
-.btn{border-radius:6px;font:500 13px/1 "JetBrains Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em;min-height:44px;background:var(--encre);border-color:var(--encre);color:var(--fond)}
+.btn{border-radius:6px;font-weight:600;font-size:14px;line-height:1;letter-spacing:.02em;min-height:44px;background:var(--encre);border-color:var(--encre);color:var(--fond)}
 .btn.ghost{background:transparent;color:var(--encre)}.jour.on,.cr.on{background:var(--encre);border-color:var(--encre);color:var(--fond)}
 header nav{background:var(--encre);border-radius:10px;padding:4px}header nav a{color:color-mix(in srgb,var(--fond) 78%,transparent);font-size:14px;border-radius:7px}header nav a:hover{color:var(--fond)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:14px;padding:14px max(2vw,12px) clamp(36px,4vw,64px)}
@@ -332,10 +332,10 @@ header nav{background:var(--encre);border-radius:10px;padding:4px}header nav a{c
 .regle{border:0;border-top:1px solid var(--ligne);margin:0 max(2vw,12px)}
 .lignes{border-top:1.5px solid var(--encre)}
 .ligne{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1.5fr) auto auto;gap:12px 26px;align-items:center;padding:22px 0;border-bottom:1px solid var(--ligne)}
-.ligne .n{font:500 14px/1 "JetBrains Mono",ui-monospace,monospace;color:var(--doux)}.ligne h3{font-size:22px}.ligne p{margin:0;color:var(--doux)}.ligne .lien{color:var(--encre);text-decoration:underline;text-underline-offset:4px}
+.ligne .n{font-weight:600;font-size:14px;line-height:1;color:var(--doux);font-variant-numeric:tabular-nums}.ligne h3{font-size:22px}.ligne p{margin:0;color:var(--doux)}.ligne .lien{color:var(--encre);text-decoration:underline;text-underline-offset:4px}
 .cadres{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
 .cadres figure{margin:0;background:var(--carte);border-radius:12px;padding:10px;scroll-snap-align:start;border:1px solid var(--ligne)}
-.cadres figure div{aspect-ratio:4/5;border-radius:6px;overflow:hidden;background:var(--ligne)}.cadres figcaption{font:500 12px/1 "JetBrains Mono",monospace;color:var(--doux);margin:10px 2px 2px;text-transform:uppercase}
+.cadres figure div{aspect-ratio:4/5;border-radius:6px;overflow:hidden;background:var(--ligne)}.cadres figcaption{font-size:12px;line-height:1.2;font-weight:600;letter-spacing:.04em;color:var(--doux);margin:10px 2px 2px;text-transform:uppercase}
 @media(max-width:820px){.hero{grid-template-columns:1fr}.gauche{order:2}.gauche .petite{display:none}.grande{height:46vh}.trio{grid-template-columns:1fr}
   .ligne{grid-template-columns:40px 1fr auto}.ligne p{grid-column:2/-1}.ligne .todo{grid-column:2}.cadres{grid-auto-columns:72%}}`,
   ][m];

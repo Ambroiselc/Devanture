@@ -3,6 +3,7 @@
 import { httpClaude } from "./http.ts";
 import { coutEur, MODELE } from "./haiku.ts";
 import type { ContenuDemo, ServiceDemo } from "./demo-artisan-pro.ts";
+import { CONSIGNES_HUMAINES } from "./humain.ts";
 
 export interface InfosArtisan {
   nom: string;
@@ -35,6 +36,8 @@ Tu peux t'appuyer sur ce que dit le texte de son site actuel, s'il est fourni. S
 - zone : 7 à 10 communes voisines, choisies UNIQUEMENT dans la liste fournie, la commune de l'artisan en premier.
 - zone_texte : 1 phrase sur la zone d'intervention, sans distance ni frais de déplacement.
 - apropos : 1 à 2 phrases neutres qui présentent l'entreprise (métier, commune, clientèle de particuliers et professionnels), sans fait inventé.
+
+${CONSIGNES_HUMAINES}
 
 Réponds uniquement avec l'outil « rediger_demo ».`;
 

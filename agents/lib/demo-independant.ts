@@ -10,6 +10,7 @@ import { avecCadrage, estEnHauteur, repartir, secondePhoto } from "./cadrage.ts"
 import type { ReelIndependant } from "./site-reel.ts";
 import { jetonsReels, versVraiSite, type ContenuSiteIndependant } from "./site-independant.ts";
 import { devinerGenre, type Genre } from "./genre.ts";
+import { humaniserContenu } from "./humain.ts";
 
 export type MetierIndependant = "Photographe" | "Coach sportif";
 
@@ -145,13 +146,13 @@ const img = (id: string, w: number, alt: string, cls = "") =>
 // Photographe : calme, beaucoup d'air, la photo d'abord. Les coachs ont leurs couleurs dans demo-coach.ts.
 const PALETTES_PHOTOGRAPHE: { fond: string; encre: string; doux: string; accent: string; accentTexte: string; carte: string; ligne: string; titre: string; texte: string; url: string }[] = [
   { fond: "#FBF8F3", encre: "#1E1B18", doux: "#6E655C", accent: "#1E1B18", accentTexte: "#FBF8F3", carte: "#FFFFFF", ligne: "#E7E0D6",
-    titre: "Cormorant Garamond", texte: "Jost", url: "Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600" },
+    titre: "EB Garamond", texte: "Albert Sans", url: "EB+Garamond:wght@500;600&family=Albert+Sans:wght@400;500;600" },
   { fond: "#F4F6F5", encre: "#1B2A2A", doux: "#5D6B6A", accent: "#2F5D56", accentTexte: "#FFFFFF", carte: "#FFFFFF", ligne: "#DCE3E1",
-    titre: "Playfair Display", texte: "Karla", url: "Playfair+Display:wght@500;600&family=Karla:wght@400;600" },
+    titre: "Newsreader", texte: "Karla", url: "Newsreader:wght@500;600&family=Karla:wght@400;600" },
   { fond: "#F3F0EB", encre: "#2A2522", doux: "#6E6660", accent: "#8C5A3C", accentTexte: "#FFFFFF", carte: "#FBF9F6", ligne: "#E3DCD3",
-    titre: "Fraunces", texte: "Inter", url: "Fraunces:wght@500;600&family=Inter:wght@400;600" },
+    titre: "Literata", texte: "Public Sans", url: "Literata:wght@500;600&family=Public+Sans:wght@400;600" },
   { fond: "#FFFFFF", encre: "#141414", doux: "#666666", accent: "#141414", accentTexte: "#FFFFFF", carte: "#F6F6F4", ligne: "#E6E6E3",
-    titre: "DM Serif Display", texte: "DM Sans", url: "DM+Serif+Display&family=DM+Sans:wght@400;600" },
+    titre: "Spectral", texte: "Onest", url: "Spectral:wght@500;600&family=Onest:wght@400;600" },
 ];
 
 function e(texte: string | null | undefined): string {
@@ -205,6 +206,7 @@ export function renderIndependant(c: ContenuIndependant): string {
 }
 
 function renderIndependantSansCadrage(c: ContenuIndependant): string {
+  c = humaniserContenu(c); // 1/12 : tirets longs et autres marqueurs d'IA retirés, aussi des maquettes déjà faites
   const photographe = c.metier === "Photographe";
   const hab = habillageDe(c);
   const spe = c.specialite && SPECIALITES[c.metier].includes(c.specialite) ? c.specialite : photographe ? "mariage" : "fitness";
@@ -335,7 +337,7 @@ footer{padding:28px max(5vw,16px);color:var(--doux);font-size:14px;border-top:1p
 </section>
 <section id="prestations" class="band">
   <h2>Prestations</h2>
-  <p class="intro2">Chaque séance est préparée avec vous : le lieu, la lumière, le moment.</p>
+  <p class="intro2">On prépare la séance ensemble, avant le jour J.</p>
   <div class="cartes">${cartes}</div>
 </section>
 <section id="galerie" class="band" style="padding-top:0">
@@ -386,7 +388,7 @@ export const EXEMPLE_COACH_MENTAL: ContenuIndependant = {
     { titre: "Confiance en soi", description: "Des outils simples pour mieux vous connaître et oser avancer." },
     { titre: "Suivi sur plusieurs mois", description: "Des rendez-vous réguliers pour garder le cap sur vos objectifs." },
   ],
-  apropos: "Je vous reçois dans un cadre calme et bienveillant. Chaque accompagnement part de votre situation, à votre rythme, avec des exercices concrets entre les séances.",
+  apropos: "Je vous reçois dans un cadre calme. On part de votre situation, avec des exercices concrets à faire entre deux séances.",
   zone: ["Arras", "Saint-Laurent-Blangy", "Achicourt", "Beaurains", "Dainville"],
   telephone: null,
   email: null,
