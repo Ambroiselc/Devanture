@@ -21,6 +21,18 @@ export async function saveLoicSettings(formData: FormData) {
   if (!isSupabaseConfigured) redirect("/loic?info=demo&vers=reglages");
 
   const nom = String(formData.get("nom") ?? "").trim().slice(0, 40);
+  // 1/12 (demande de Broise) : avec la cible « photographes et coachs », la page n'affiche plus les réglages des artisans
+  // (métiers, communes, fiches Google, scores, consignes) : on n'enregistre alors que le nom et les deux interrupteurs.
+  if (!formData.has("limite")) {
+    if (!nom) redirect("/loic?erreur=invalide&vers=reglages");
+    const { error } = await (await createClient())
+      .from("agent_settings")
+      .update({ display_name: nom, enabled: formData.get("actif") === "on", auto_enabled: formData.get("auto") === "on" })
+      .eq("agent", "prospection");
+    if (error) redirect("/loic?erreur=echec&vers=reglages");
+    revalidatePath("/", "layout");
+    redirect("/loic?info=enregistre&vers=reglages");
+  }
   const metiers = formData.getAll("metiers").map(String).filter((m) => metierIds.includes(m));
   const communes = formData.getAll("communes").map(String).filter((c) => CODES_COMMUNES.includes(c));
   const limite = entier(formData, "limite", 5, 100);

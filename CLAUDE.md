@@ -333,7 +333,9 @@
   C. adresses cachées par Cloudflare (data-cfemail, /cdn-cgi/l/email-protection) décodées (`decoderCfemail`, site.ts) ;
   D. règle assouplie (décision de Broise) : `AVIS_MAX` = 50, les tarifs affichés ne comptent plus (seule la réservation
   en ligne écarte) ; E. bilan : hors_commune, hors_france, recherches_ids, recherches_evitees, raisons (comptes par raison
-  courte), affiché sur /loic.
+  courte), affiché sur /loic. Page /loic (1/12, demande de Broise) : tant que CIBLE = "independants", plus rien sur les
+  artisans (lancement à la main, métiers, communes, fiches Google, scores, consignes) ; les réglages n'enregistrent alors que
+  le nom, « Actif » et « Lancement automatique » (saveLoicSettings, sans champ `limite`).
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).

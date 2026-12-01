@@ -198,10 +198,13 @@ export default async function LoicPage({ searchParams }: {
                 <button type="submit" name="mode" value="independants" className={button} disabled={!settings.enabled || Boolean(running)}>
                   {running ? `${nom} travaille…` : "Lancer un passage (photographes et coachs)"}
                 </button>
+                <JetonManquant show={!hasToken && isSupabaseConfigured} nom={nom} repo={repo} />
               </form>
             </Panel>
           )}
-          <Panel title={CIBLE === "independants" ? "Ancienne cible : artisans (à la main)" : `Lancer ${nom}`}>
+          {/* 1/12 (demande de Broise) : rien sur les artisans tant que la cible est « photographes et coachs ». */}
+          {CIBLE === "artisans" && (
+          <Panel title={`Lancer ${nom}`}>
             <form action={launchLoic} className="space-y-4 px-4 py-4 sm:px-5">
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Métier</span>
@@ -234,20 +237,10 @@ export default async function LoicPage({ searchParams }: {
               <p className="text-xs text-muted">
                 Tournée : {nom} choisit lui-même 5 métiers à faire, en commençant par ceux jamais faits dans les plus grandes communes (le métier et la commune ci-dessus sont ignorés).
               </p>
-              {!hasToken && isSupabaseConfigured && (
-                <div className="space-y-1 rounded-lg bg-paper px-3 py-2 text-xs text-muted">
-                  <p className="font-medium text-ink">Pour lancer {nom} d&apos;ici, il faut une clé GitHub (une seule fois) :</p>
-                  <p>GitHub › Settings › Developer settings › Fine-grained tokens › Generate new token : dépôt « Devanture » uniquement, permission « Actions : Read and write ». Colle-la dans .env.local (GITHUB_ACTIONS_TOKEN=…) puis relance l&apos;application.</p>
-                  <p>
-                    En attendant :{" "}
-                    <a className="font-medium text-shop underline" href={`https://github.com/${repo}/actions/workflows/agent-prospection.yml`} target="_blank" rel="noreferrer">
-                      le lancer depuis GitHub
-                    </a>.
-                  </p>
-                </div>
-              )}
+              <JetonManquant show={!hasToken && isSupabaseConfigured} nom={nom} repo={repo} />
             </form>
           </Panel>
+          )}
 
           {/* Compteurs */}
           <Panel title="Limites du moment">
@@ -296,7 +289,7 @@ export default async function LoicPage({ searchParams }: {
         <Panel title="Derniers lancements" className="lg:col-span-3"
           action={<Link href="/taches" className="text-sm font-medium text-shop hover:underline">Toutes les tâches</Link>}>
           {runs.length === 0 ? (
-            <EmptyState>{nom} n&apos;a pas encore travaillé. Lance-le sur 20 plombiers pour commencer.</EmptyState>
+            <EmptyState>{nom} n&apos;a pas encore travaillé.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {runs.slice(0, 8).map((t) => (
@@ -332,8 +325,11 @@ export default async function LoicPage({ searchParams }: {
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" name="auto" defaultChecked={settings.auto_enabled} className="mt-1 h-4 w-4 accent-[var(--shop)]" />
-              <span><span className="font-medium">Lancement automatique</span><span className="block text-muted">2 vagues par jour, 7 jours sur 7 (vers 8 h et 14 h). Chaque vague commence par la liste officielle RGE (gratuite) : les 45 communes de la métropole, puis, une fois épuisées, le reste du Nord, le Pas-de-Calais, la Somme, l&apos;Aisne, l&apos;Oise et d&apos;autres départements, tout seul. Si elle ne fournit pas assez de nouveaux artisans, Google complète le reste avec 5 métiers cochés ci-dessous (ceux jamais faits d&apos;abord, grandes communes d&apos;abord ; un métier épuisé dans une commune est mis de côté 30 jours).</span></span>
+              <span><span className="font-medium">Lancement automatique</span><span className="block text-muted">{CIBLE === "independants"
+                ? `2 passages par jour, 7 jours sur 7 (vers 7 h 20 et 13 h 20) : ${RECHERCHES_PAR_PASSAGE} recherches Google de photographes et de coachs dans les prochaines villes, puis Sid et Valérie.`
+                : <>2 vagues par jour, 7 jours sur 7 (vers 8 h et 14 h). Chaque vague commence par la liste officielle RGE (gratuite) : les 45 communes de la métropole, puis, une fois épuisées, le reste du Nord, le Pas-de-Calais, la Somme, l&apos;Aisne, l&apos;Oise et d&apos;autres départements, tout seul. Si elle ne fournit pas assez de nouveaux artisans, Google complète le reste avec 5 métiers cochés ci-dessous (ceux jamais faits d&apos;abord, grandes communes d&apos;abord ; un métier épuisé dans une commune est mis de côté 30 jours).</>}</span></span>
             </label>
+            {CIBLE === "artisans" && (<>
             <fieldset className="text-sm">
               <legend className="mb-1 font-medium">Métiers cherchés sur Google ({settings.metiers.length})</legend>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -363,9 +359,11 @@ export default async function LoicPage({ searchParams }: {
                 placeholder="Ex. : sois plus sévère avec les artisans qui ont moins de 5 avis Google." />
               <span className="mt-1 block text-xs text-muted">Ajoutées aux consignes de base données à Claude pour noter chaque artisan.</span>
             </label>
+            </>)}
           </div>
 
           <div className="space-y-4">
+            {CIBLE === "artisans" && (
             <div className="grid grid-cols-2 gap-4">
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Fiches par lancement</span>
@@ -394,6 +392,13 @@ export default async function LoicPage({ searchParams }: {
                 <span className="mt-1 block text-xs text-muted">En dessous, mis de côté</span>
               </label>
             </div>
+            )}
+            {CIBLE === "independants" && (
+              <p className="text-sm text-muted">
+                Règle de sélection : un vrai site sans réservation en ligne, moins de 50 avis Google et un e-mail trouvable.
+                Plafond : {PLAFOND_RECHERCHES_MOIS} recherches Google par mois (gratuites jusqu&apos;à 1 000).
+              </p>
+            )}
             <p className="text-xs text-muted">
               Le budget IA du mois (page Vue d&apos;ensemble) s&apos;applique aussi : {nom} s&apos;arrête dès qu&apos;il est atteint.
               {settings.updated_at && <> Dernière modification : {formatDate(settings.updated_at)}.</>}
@@ -403,5 +408,21 @@ export default async function LoicPage({ searchParams }: {
         </form>
       </Panel>
     </>
+  );
+}
+
+function JetonManquant({ show, nom, repo }: { show: boolean; nom: string; repo: string }) {
+  if (!show) return null;
+  return (
+    <div className="space-y-1 rounded-lg bg-paper px-3 py-2 text-xs text-muted">
+      <p className="font-medium text-ink">Pour lancer {nom} d&apos;ici, il faut une clé GitHub (une seule fois) :</p>
+      <p>GitHub › Settings › Developer settings › Fine-grained tokens › Generate new token : dépôt « Devanture » uniquement, permission « Actions : Read and write ». Colle-la dans .env.local (GITHUB_ACTIONS_TOKEN=…) puis relance l&apos;application.</p>
+      <p>
+        En attendant :{" "}
+        <a className="font-medium text-shop underline" href={`https://github.com/${repo}/actions/workflows/agent-prospection.yml`} target="_blank" rel="noreferrer">
+          le lancer depuis GitHub
+        </a>.
+      </p>
+    </div>
   );
 }
