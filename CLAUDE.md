@@ -347,7 +347,7 @@
   Sora, Inter Tight, JetBrains Mono, Cormorant, Jost, Montserrat, Space Grotesk, Bricolage) par EB Garamond, Newsreader,
   Literata, Spectral, Petrona, Archivo, Familjen Grotesk, Schibsted Grotesk, Albert Sans, Public Sans, Onest (ne pas
   reprendre Inter, Space Grotesk, Instrument Serif, Geist, Syne, Fraunces). Plus de « // » ni de police « code » (coach
-  « Méthode »), plus de barre de progression en dégradé ni d'en-tête en verre dépoli (moderne.ts), relance « Petit rappel… ».
+  « Méthode »), plus de barre de progression en dégradé ni d'en-tête en verre dépoli (moderne.ts). Relance : « Je me permets de revenir vers vous… » gardé (choix de Broise, 1/12).
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).
