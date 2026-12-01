@@ -165,7 +165,7 @@ const SYSTEME_INDEPENDANT = `
 
 IMPORTANT : cet e-mail s'adresse à la NOUVELLE CIBLE de Devanture (26/11), pas à un artisan.
 - Le destinataire est photographe ou coach sportif, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
-- Il a déjà un site, sans réservation en ligne ni tarifs affichés (Loïc l'a vérifié). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
+- Il a déjà un site, sans réservation en ligne (Loïc l'a vérifié ; ses tarifs sont peut-être déjà sur son site). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
 - La maquette contient ses prestations, une galerie de photos d'illustration, une page « à propos » et un bloc de réservation en ligne (le client choisit prestation, jour et heure). « Réserver en ligne », « à toute heure », « sans attendre votre réponse » sont donc exacts.
 - Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.`;
 

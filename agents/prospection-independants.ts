@@ -5,8 +5,16 @@
 //   1. Recherche Google « par lot » : une requête = jusqu'à 20 fiches avec site, note, nombre d'avis et téléphone
 //      (Text Search Enterprise, 1 000 requêtes gratuites par mois : plafond suivi ci-dessous). Aucune fiche détaillée.
 //   2. Visite du site : e-mail (même méthode que pour les artisans), réservation en ligne, tarifs affichés.
-//   3. Règle : e-mail trouvé, moins de 30 avis, ni réservation en ligne ni tarifs → « qualifié » (Sid prend le relais).
+//   3. Règle : e-mail trouvé, moins de 50 avis, pas de réservation en ligne → « qualifié » (Sid prend le relais).
 //      Les autres sont enregistrés « écarté » avec la raison (pour ne jamais les relire).
+//      (1/12, décision de Broise : les tarifs affichés ne comptent plus, plafond d'avis 30 → 50.)
+//
+// 1/12 (demande de Broise : « beaucoup de recherches pour pas beaucoup de résultats ») :
+//   - A. Les fiches d'une commune voisine (Google cherche dans un rectangle) sont gardées, rangées dans leur vraie commune,
+//        au lieu d'être jetées (un photographe de village n'était jamais retenu).
+//   - B. Avant chaque recherche payante, la même recherche « identifiants seulement » (quota bien plus grand) : si une page
+//        ne ramène presque que des fiches connues, la recherche complète n'est pas faite.
+//   - E. Le bilan détaille les raisons d'écart, les fiches hors commune et les recherches évitées.
 // Tout va dans UNE campagne « Photographes et coachs » (demande de Broise, 26/11). Un couple métier + commune n'est
 // cherché qu'une fois : il est noté dans public.recherches_independants (migration 20261126000000).
 //
@@ -16,7 +24,7 @@ import { connecter, sansNul, type Sql } from "./lib/db.ts";
 import { http, httpTenace, SIMULATION, USER_AGENT } from "./lib/http.ts";
 import { analyserSite, estReseauSocial, hote } from "./lib/site.ts";
 import { ajouterResume, masquer } from "./lib/sortie-publique.ts";
-import { AVIS_MAX, DEPARTEMENTS_INDEPENDANTS, METIERS_INDEPENDANTS, nEstPasIndependant, PLAFOND_RECHERCHES_MOIS, RECHERCHES_PAR_PASSAGE, PRIX, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
+import { AVIS_MAX, DEPARTEMENTS_INDEPENDANTS, METIERS_INDEPENDANTS, nEstPasIndependant, NOUVELLES_MIN, PLAFOND_RECHERCHES_IDS_MOIS, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
 
 const { values: args } = parseArgs({ options: { recherches: { type: "string", default: String(RECHERCHES_PAR_PASSAGE) } } });
 
@@ -72,12 +80,12 @@ const FIELD_MASK = [
   "places.userRatingCount", "places.businessStatus", "places.nationalPhoneNumber", "nextPageToken",
 ].join(",");
 
-async function rechercherLot(texte: string, c: Commune, pageToken?: string): Promise<{ fiches: Fiche[]; suivante: string | null }> {
+async function appelerGoogle(masque: string, texte: string, c: Commune, pageToken?: string): Promise<Response> {
   const key = process.env.GOOGLE_PLACES_API_KEY;
   if (!key) throw new Error("GOOGLE_PLACES_API_KEY manquante.");
   const res = await http("https://places.googleapis.com/v1/places:searchText", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELD_MASK },
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": masque },
     body: JSON.stringify({
       textQuery: `${texte} ${c.nom}`, languageCode: "fr", regionCode: "FR", pageSize: 20,
       locationRestriction: { rectangle: { low: { latitude: c.zone.sud, longitude: c.zone.ouest }, high: { latitude: c.zone.nord, longitude: c.zone.est } } },
@@ -85,6 +93,29 @@ async function rechercherLot(texte: string, c: Commune, pageToken?: string): Pro
     }),
   });
   if (!res.ok) throw new Error(`Google Places : erreur ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return res;
+}
+
+/**
+ * B (1/12) : même recherche, identifiants seulement (« Text Search Essentials (IDs Only) », quota séparé et bien plus
+ * grand que la recherche complète). Renvoie les identifiants de chaque page, dans l'ordre.
+ */
+async function rechercherIds(texte: string, c: Commune, pages: number): Promise<string[][]> {
+  const resultat: string[][] = [];
+  let token: string | undefined;
+  for (let page = 0; page < pages; page++) {
+    const res = await appelerGoogle("places.id,nextPageToken", texte, c, token);
+    const data = (await res.json()) as { nextPageToken?: string; places?: { id: string }[] };
+    resultat.push((data.places ?? []).map((p) => p.id));
+    if (!data.nextPageToken) break;
+    token = data.nextPageToken;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return resultat;
+}
+
+async function rechercherLot(texte: string, c: Commune, pageToken?: string): Promise<{ fiches: Fiche[]; suivante: string | null }> {
+  const res = await appelerGoogle(FIELD_MASK, texte, c, pageToken);
   const data = (await res.json()) as { nextPageToken?: string; places?: Array<{
     id: string; displayName?: { text?: string }; formattedAddress?: string; websiteUri?: string; rating?: number;
     userRatingCount?: number; businessStatus?: string; nationalPhoneNumber?: string;
@@ -102,6 +133,26 @@ async function rechercherLot(texte: string, c: Commune, pageToken?: string): Pro
 const dansLaCommune = (f: Fiche, c: Commune) =>
   c.codesPostaux.some((cp) => f.adresse.includes(cp)) || f.adresse.toLowerCase().includes(c.nom.toLowerCase());
 
+/** A (1/12) : vraie commune de la fiche, lue dans l'adresse (« …, 59650 Villeneuve-d'Ascq, France »). France seulement. */
+function communeDeLAdresse(adresse: string): { cp: string; ville: string } | null {
+  const m = [...adresse.matchAll(/\b(\d{5})\s+([^,\d][^,]*)/g)].at(-1);
+  if (!m) return null;
+  if (/,\s*(?!France\b)[A-Z][a-zé]+\s*$/.test(adresse.trim())) return null; // autre pays (Belgique…)
+  return { cp: m[1], ville: m[2].trim() };
+}
+
+/** E (1/12) : raison d'écart courte, pour compter (le texte complet reste sur la fiche). */
+function raisonCourte(raison: string): string {
+  if (raison.startsWith("Pas un indépendant")) return "pas_independant";
+  if (raison.includes("avis Google")) return "trop_d_avis";
+  if (raison.startsWith("Pas de vrai site")) return "pas_de_site";
+  if (raison.startsWith("Son site ne répond")) return "site_muet";
+  if (raison.startsWith("Pas d'e-mail")) return "pas_d_email";
+  if (raison.includes("réservation")) return "reservation";
+  if (raison.includes("opposition")) return "opposition";
+  return "autre";
+}
+
 async function lire(url: string): Promise<{ html: string; url: string } | null> {
   try {
     const res = await http(url, { headers: { "user-agent": USER_AGENT, accept: "text/html" }, redirect: "follow" }, 10_000);
@@ -110,27 +161,24 @@ async function lire(url: string): Promise<{ html: string; url: string } | null> 
   } catch { return null; }
 }
 
-const sansScripts = (html: string) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ");
-
-/** Le site a-t-il déjà une réservation en ligne ou des tarifs ? (accueil + 2 pages tarifs / rendez-vous) */
-async function equipement(site: string): Promise<{ repond: boolean; resa: boolean; prix: boolean }> {
+/** Le site a-t-il déjà une réservation en ligne ? (accueil + 2 pages tarifs / rendez-vous). 1/12 : les tarifs ne comptent plus. */
+async function equipement(site: string): Promise<{ repond: boolean; resa: boolean }> {
   const accueil = await lire(site);
-  if (!accueil) return { repond: false, resa: false, prix: false };
+  if (!accueil) return { repond: false, resa: false };
   let resa = RESA.test(accueil.html);
-  let prix = PRIX.test(sansScripts(accueil.html));
+  if (resa) return { repond: true, resa };
   const liens = new Set<string>();
   for (const m of accueil.html.matchAll(/<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     if (!/tarif|prix|rendez|rdv|r[ée]serv|booking|prestation|s[ée]ance|formule/i.test(`${m[1]} ${m[2]}`)) continue;
     try { const u = new URL(m[1], accueil.url); if (u.hostname === new URL(accueil.url).hostname) liens.add(u.toString()); } catch { /* ignoré */ }
   }
   for (const page of [...liens].slice(0, 2)) {
-    if (resa && prix) break;
+    if (resa) break;
     const p = await lire(page);
     if (!p) continue;
     resa ||= RESA.test(p.html);
-    prix ||= PRIX.test(sansScripts(p.html));
   }
-  return { repond: true, resa, prix };
+  return { repond: true, resa };
 }
 
 async function recherchesDuMois(sql: Sql): Promise<number> {
@@ -141,9 +189,25 @@ async function recherchesDuMois(sql: Sql): Promise<number> {
   return r?.n ?? 0;
 }
 
+async function recherchesIdsDuMois(sql: Sql): Promise<number> {
+  const [r] = await sql<{ n: number }[]>`
+    select coalesce(sum((output->>'recherches_ids')::int), 0)::int as n from public.tasks
+    where agent = 'prospection' and output ? 'recherches_ids' and started_at >= date_trunc('month', now())`;
+  return r?.n ?? 0;
+}
+
+type Bilan = {
+  cible: string; recherches: number; fiches: number; deja_connues: number; hors_commune: number; hors_france: number;
+  avec_email: number; qualifies: number; ecartes: number; opposes: number; erreurs: number;
+  recherches_ids: number; recherches_evitees: number; raisons: Record<string, number>; couples: string[]; arret?: string;
+};
+
 async function main() {
   const sql = connecter();
-  const bilan = { cible: "independants", recherches: 0, fiches: 0, deja_connues: 0, avec_email: 0, qualifies: 0, ecartes: 0, opposes: 0, erreurs: 0, couples: [] as string[], arret: undefined as string | undefined };
+  const bilan: Bilan = {
+    cible: "independants", recherches: 0, fiches: 0, deja_connues: 0, hors_commune: 0, hors_france: 0, avec_email: 0, qualifies: 0,
+    ecartes: 0, opposes: 0, erreurs: 0, recherches_ids: 0, recherches_evitees: 0, raisons: {}, couples: [], arret: undefined,
+  };
   let taskId: string | null = null;
   try {
     const [loic] = await sql<{ enabled: boolean }[]>`select enabled from public.agent_settings where agent = 'prospection'`;
@@ -151,6 +215,9 @@ async function main() {
     const deja = await recherchesDuMois(sql);
     const budget = Math.min(Number.parseInt(args.recherches!, 10) || RECHERCHES_PAR_PASSAGE, PLAFOND_MOIS - deja);
     if (budget <= 0) { console.log(`Plafond du mois atteint (${deja} recherches Google) : rien à faire.`); return; }
+    // B : recherches « identifiants seulement » permises dans ce passage (0 = on fait comme avant, sans tri préalable).
+    const budgetIds = Math.max(0, Math.min(RECHERCHES_IDS_PAR_PASSAGE, PLAFOND_RECHERCHES_IDS_MOIS - (await recherchesIdsDuMois(sql))));
+    const vus = new Set<string>(); // fiches déjà rencontrées pendant ce passage
 
     const [tache] = await sql<{ id: string }[]>`
       insert into public.tasks (agent, title, status, input, attempts, started_at, is_demo)
@@ -191,19 +258,46 @@ async function main() {
           faits.add(cle(nomRecherche, dep, c.nom));
           bilan.couples.push(`${nomRecherche} · ${c.nom}`);
           const avant = { recherches: bilan.recherches, fiches: bilan.fiches, qualifies: bilan.qualifies };
+          let pages = base ? pagesPour(c.population) : 1;
+          // B : tri préalable. On ne garde que les pages jusqu'à la dernière qui apporte au moins NOUVELLES_MIN fiches inconnues.
+          if (bilan.recherches_ids + pages <= budgetIds) {
+            try {
+              const ids = await rechercherIds(texte, c, pages);
+              bilan.recherches_ids += ids.length;
+              const tous = ids.flat();
+              const connus = new Set(tous.length ? (await sql<{ google_place_id: string }[]>`
+                select google_place_id from public.prospects where google_place_id = any(${tous})`).map((r) => r.google_place_id) : []);
+              const nouvelles = ids.map((p) => p.filter((id) => !connus.has(id) && !vus.has(id)).length);
+              const derniere = nouvelles.findLastIndex((n) => n >= NOUVELLES_MIN);
+              bilan.recherches_evitees += ids.length - (derniere + 1);
+              pages = derniere + 1;
+            } catch (e) {
+              bilan.erreurs++;
+              console.log(`Tri préalable impossible (${(e as Error).message.slice(0, 120)}) : recherche complète.`);
+            }
+          }
           let token: string | undefined;
-          for (let page = 0; page < (base ? pagesPour(c.population) : 1) && bilan.recherches < budget; page++) {
+          for (let page = 0; page < pages && bilan.recherches < budget; page++) {
             let lot: { fiches: Fiche[]; suivante: string | null };
             try { lot = await rechercherLot(texte, c, token); }
             catch (e) { bilan.erreurs++; console.log(`${metier} · ${c.nom} : ${(e as Error).message}`); break; }
             bilan.recherches++;
             for (const f of lot.fiches) {
+              if (vus.has(f.placeId)) { bilan.deja_connues++; continue; }
+              vus.add(f.placeId);
               if (f.statut && f.statut !== "OPERATIONAL") continue;
-              if (!dansLaCommune(f, c)) continue;
+              // A : une fiche d'une commune voisine est gardée, rangée dans sa vraie commune.
+              let lieu = { ville: c.nom, cp: f.adresse.match(/\b(\d{5})\b/)?.[1] ?? c.codesPostaux[0] ?? null };
+              if (!dansLaCommune(f, c)) {
+                const vraie = communeDeLAdresse(f.adresse);
+                if (!vraie) { bilan.hors_france++; continue; }
+                lieu = vraie;
+                bilan.hors_commune++;
+              }
               const [connu] = await sql`select 1 from public.prospects where google_place_id = ${f.placeId}`;
               if (connu) { bilan.deja_connues++; continue; }
               bilan.fiches++;
-              await traiter(sql, campagneId, metier, c, f, bilan);
+              await traiter(sql, campagneId, metier, lieu, f, bilan);
             }
             if (!lot.suivante) break;
             token = lot.suivante;
@@ -217,7 +311,8 @@ async function main() {
     }
     if (!bilan.arret && bilan.recherches < budget) bilan.arret = "Toutes les communes de France prévues ont été cherchées.";
     await sql`update public.tasks set status = 'terminee', finished_at = now(), output = ${sql.json(bilan as never)} where id = ${taskId}`;
-    const md = `## Loïc · photographes et coachs\n\n${bilan.recherches} recherche(s) Google (${deja + bilan.recherches} ce mois-ci sur ${PLAFOND_MOIS}), ${bilan.fiches} nouvelle(s) fiche(s), ${bilan.avec_email} avec e-mail, **${bilan.qualifies} qualifié(s)**, ${bilan.ecartes} écarté(s).\n\n${bilan.arret ?? ""}\n`;
+    const raisons = Object.entries(bilan.raisons).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(", ");
+    const md = `## Loïc · photographes et coachs\n\n${bilan.recherches} recherche(s) Google (${deja + bilan.recherches} ce mois-ci sur ${PLAFOND_MOIS}), ${bilan.fiches} nouvelle(s) fiche(s) (dont ${bilan.hors_commune} d'une commune voisine), ${bilan.deja_connues} déjà connue(s), ${bilan.avec_email} avec e-mail, **${bilan.qualifies} qualifié(s)**, ${bilan.ecartes} écarté(s)${raisons ? ` (${raisons})` : ""}.\n\nTri préalable : ${bilan.recherches_ids} recherche(s) « identifiants seulement », ${bilan.recherches_evitees} recherche(s) complète(s) évitée(s).\n\n${bilan.arret ?? ""}\n`;
     console.log(md);
     ajouterResume(md);
   } catch (err) {
@@ -242,7 +337,7 @@ async function campagneUnique(sql: Sql): Promise<string> {
   return n.id;
 }
 
-async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, c: Commune, f: Fiche, bilan: { avec_email: number; qualifies: number; ecartes: number; opposes: number }) {
+async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, lieu: { ville: string; cp: string | null }, f: Fiche, bilan: Bilan) {
   let raison: string | null = null;
   let email: string | null = null;
   let emailSource: string | null = null;
@@ -264,7 +359,6 @@ async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, c: Com
     if (!eq.repond) raison = "Son site ne répond pas.";
     else if (!email) raison = "Pas d'e-mail trouvé sur son site.";
     else if (eq.resa) raison = "A déjà la réservation en ligne.";
-    else if (eq.prix) raison = "Affiche déjà ses tarifs.";
   }
   if (email) {
     bilan.avec_email++;
@@ -272,14 +366,15 @@ async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, c: Com
     if (oppose) { bilan.opposes++; raison = "Sur la liste d'opposition."; email = null; emailSource = null; }
   }
   const qualifie = raison === null;
-  if (qualifie) bilan.qualifies++; else bilan.ecartes++;
+  if (qualifie) bilan.qualifies++;
+  else { bilan.ecartes++; const k = raisonCourte(raison!); bilan.raisons[k] = (bilan.raisons[k] ?? 0) + 1; }
   const ligne = {
     campaign_id: campagneId,
     name: f.nom,
     category: metier,
     address: f.adresse || null,
-    city: c.nom,
-    postal_code: f.adresse.match(/\b(\d{5})\b/)?.[1] ?? c.codesPostaux[0] ?? null,
+    city: lieu.ville,
+    postal_code: lieu.cp,
     email: qualifie ? email : null,
     phone: f.telephone,
     current_website: siteUrl ?? f.site,
@@ -291,7 +386,7 @@ async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, c: Com
     google_place_id: f.placeId,
     website_quality: qualifie ? "correct" : null,
     email_source: qualifie ? emailSource : null,
-    score_reason: qualifie ? `Site sans réservation en ligne ni tarifs, ${f.nbAvis} avis Google.` : raison,
+    score_reason: qualifie ? `Site sans réservation en ligne, ${f.nbAvis} avis Google.` : raison,
     last_checked_at: new Date(),
     is_demo: SIMULATION,
   };

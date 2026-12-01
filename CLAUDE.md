@@ -325,6 +325,15 @@
   ≥ 40 000 hab., `VARIANTES` de recherche en plus (photographe mariage / famille naissance / portrait / événementiel ; coach sportif
   à domicile, professeur de yoga, coach pilates, coach running), 1 page chacune, notées « <Métier> · <texte> » dans
   recherches_independants. Quota : une recherche = 20 fiches, ~30 par jour, plafond 950/mois. Inès : « partout en France ».
+  1/12 (demande de Broise : « beaucoup de recherches pour pas beaucoup de résultats ») : A. les fiches d'une commune voisine
+  (rectangle de Google) sont GARDÉES, rangées dans leur vraie commune (`communeDeLAdresse`) au lieu d'être jetées ;
+  B. tri préalable : la même recherche « identifiants seulement » (Text Search Essentials IDs Only, `rechercherIds`, plafonds
+  `RECHERCHES_IDS_PAR_PASSAGE` 250 et `PLAFOND_RECHERCHES_IDS_MOIS` 9 000 dans cible.ts) ; une page dont moins de
+  `NOUVELLES_MIN` (3) fiches sont inconnues n'est pas demandée en recherche complète (si le tri échoue : recherche complète) ;
+  C. adresses cachées par Cloudflare (data-cfemail, /cdn-cgi/l/email-protection) décodées (`decoderCfemail`, site.ts) ;
+  D. règle assouplie (décision de Broise) : `AVIS_MAX` = 50, les tarifs affichés ne comptent plus (seule la réservation
+  en ligne écarte) ; E. bilan : hors_commune, hors_france, recherches_ids, recherches_evitees, raisons (comptes par raison
+  courte), affiché sur /loic.
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).

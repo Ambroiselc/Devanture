@@ -1,6 +1,7 @@
 // Cible de prospection en cours (26/11, décision de Broise après 504 artisans contactés et 0 intéressé).
-// « independants » : photographes et coachs sportifs du Nord et du Pas-de-Calais qui ont un site, sans réservation
-// en ligne ni tarifs, avec moins de 30 avis Google (tests du 26/11 : docs projet « nouvelle-cible »).
+// « independants » : photographes et coachs sportifs qui ont un site, sans réservation en ligne, avec moins de 50 avis
+// Google (tests du 26/11 : docs projet « nouvelle-cible » ; 1/12, décision de Broise : les tarifs affichés ne comptent
+// plus, plafond d'avis passé de 30 à 50).
 //   - Loïc ne prospecte plus d'artisans en automatique : il cherche ces indépendants (prospection-independants.ts).
 //   - Sid leur fait une maquette « indépendant » (demo-independant.ts), Valérie un e-mail adapté.
 //   - L'envoi ne fait plus partir de PREMIER e-mail à un artisan : seulement à la cible. Les relances des artisans
@@ -23,13 +24,11 @@ export const RECHERCHE_METIER: Record<MetierIndep, string> = {
   "Coach sportif": "coach sportif",
 };
 
-/** Règle de sélection (validée par Broise le 26/11). */
-export const AVIS_MAX = 30;
+/** Règle de sélection (validée par Broise le 26/11 ; 1/12 : 50 avis au lieu de 30, tarifs affichés acceptés). */
+export const AVIS_MAX = 50;
 
 /** Réservation en ligne : plateformes connues ou modules de réservation des créateurs de sites. */
 export const RESA = /resalib\.fr|doctolib\.fr|planity\.com|calendly\.com|cal\.com\/|crenolibre\.fr|medoucine\.com|treatwell\.fr|booksy\.com|fresha\.com|simplybook\.|acuityscheduling|setmore\.com|zcal\.co|tidycal|agendize|clicrdv|rdv360|book-online|bookings-checkout|services-page|wix-bookings|webador[^"']*booking|reservation en ligne|réservation en ligne|réserver en ligne|prendre (?:un )?(?:rdv|rendez-vous) en ligne/i;
-/** Tarifs : un montant en euros (de 15 à 499 €) écrit sur la page. */
-export const PRIX = /\b(?:[1-9]\d|[1-4]\d\d)(?:[.,]\d{2})?\s?(?:€|euros?\b|eur\b)/i;
 
 /**
  * 30/11 (demande de Broise) : fiches Google qui ne sont PAS un indépendant (Sid leur faisait une maquette, puis Coco les
@@ -75,3 +74,13 @@ export const DEPARTEMENTS_INDEPENDANTS: string[] = [
 export const PLAFOND_RECHERCHES_MOIS = 950;
 /** Recherches Google par passage automatique de Loïc (2 passages par jour). */
 export const RECHERCHES_PAR_PASSAGE = 15;
+
+/**
+ * 1/12 (demande de Broise : « beaucoup de recherches pour pas beaucoup de résultats ») : avant chaque recherche payante,
+ * Loïc fait la même recherche « identifiants seulement » (Text Search Essentials IDs Only, quota Google bien plus grand).
+ * Une page dont moins de NOUVELLES_MIN fiches sont inconnues n'est pas demandée en recherche complète.
+ */
+export const NOUVELLES_MIN = 3;
+/** Recherches « identifiants seulement » : plafond par passage et par mois (largement sous le quota gratuit de Google). */
+export const RECHERCHES_IDS_PAR_PASSAGE = 250;
+export const PLAFOND_RECHERCHES_IDS_MOIS = 9000;

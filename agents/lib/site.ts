@@ -55,8 +55,22 @@ function domainePrincipal(h: string): string {
 }
 
 /** Remet en clair les adresses masquées (&#64;, [at], (arobase)…). */
+/**
+ * 1/12 : adresse cachée par Cloudflare (« [email protected] » à l'écran, data-cfemail="…" ou /cdn-cgi/l/email-protection#…
+ * dans la page) : le premier octet est une clé, chaque octet suivant XOR la clé donne une lettre.
+ */
+export function decoderCfemail(hex: string): string | null {
+  if (!/^[0-9a-f]{4,}$/i.test(hex) || hex.length % 2) return null;
+  const cle = Number.parseInt(hex.slice(0, 2), 16);
+  let texte = "";
+  for (let i = 2; i < hex.length; i += 2) texte += String.fromCharCode(Number.parseInt(hex.slice(i, i + 2), 16) ^ cle);
+  return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(texte) ? texte : null;
+}
+
 function decoder(html: string): string {
   return html
+    .replace(/data-cfemail=["']([0-9a-f]+)["']|\/cdn-cgi\/l\/email-protection#([0-9a-f]+)/gi,
+      (tout, a?: string, b?: string) => { const e = decoderCfemail(a ?? b ?? ""); return e ? ` ${e} ` : tout; })
     .replace(/&#64;|&#x40;|&commat;/gi, "@")
     .replace(/&#46;|&#x2e;|&period;/gi, ".")
     .replace(/\s*[[(]\s*(?:at|arobase)\s*[\])]\s*/gi, "@")

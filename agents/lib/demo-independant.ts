@@ -1,5 +1,5 @@
 // Modèle de maquette « indépendant » (26/11, nouvelle cible choisie par Broise : photographes et coachs sportifs).
-// Ces métiers ont déjà un site, mais sans réservation en ligne ni tarifs : la maquette montre surtout ces deux manques
+// Ces métiers ont déjà un site, mais sans réservation en ligne (tarifs parfois affichés depuis le 1/12) : la maquette montre surtout ces deux manques
 // comblés (bloc « Réserver en ligne » avec des créneaux d'exemple, prestations avec un emplacement de tarif).
 // Même règle d'honnêteté que les maquettes d'artisans : aucune info inventée (pas de prix, d'avis, de diplôme,
 // d'ancienneté). Ce qu'on ne sait pas s'affiche « à compléter » ; les créneaux et les photos sont marqués « exemple ».

@@ -66,9 +66,9 @@ ${STYLE_SIMPLE}
 Réponds uniquement avec l'outil « rediger_email ».`;
 
 // 26/11 (nouvelle cible, décision de Broise) : photographes et coachs sportifs qui ont un site, sans réservation
-// en ligne ni tarifs. Leur maquette n'a qu'un style ; elle montre surtout la réservation en ligne.
+// en ligne (1/12 : leurs tarifs sont parfois déjà affichés). Leur maquette n'a qu'un style ; elle montre surtout la réservation en ligne.
 const SYSTEME_INDEPENDANT = `Tu es Valérie et tu rédiges le PREMIER e-mail de prospection de Devanture, une micro-entreprise qui crée des sites web pour les indépendants.
-Le destinataire est photographe ou coach sportif, à son compte. Il a déjà un site, mais ses clients ne peuvent ni réserver en ligne ni voir ses tarifs. Il ne connaît pas Devanture. Devanture lui a préparé une maquette de site gratuite, visible par un lien.
+Le destinataire est photographe ou coach sportif, à son compte. Il a déjà un site, mais ses clients ne peuvent pas réserver en ligne. Il ne connaît pas Devanture. Devanture lui a préparé une maquette de site gratuite, visible par un lien.
 
 Ce que contient la maquette (pour ne rien lui prêter d'autre, PAS pour en faire la liste) : ses prestations, une galerie de photos d'illustration, une page « à propos », et surtout un bloc de réservation en ligne (le client choisit sa prestation, son jour et son heure). Chaque prestation a une place pour son tarif. Il n'y a ni avis, ni vraies photos à lui, ni prix.
 

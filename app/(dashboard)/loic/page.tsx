@@ -49,6 +49,26 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 
 function Bilan({ t }: { t: Task }) {
   const o = t.output ?? {};
+  // 1/12 (demande de Broise) : bilan d'un passage photographes et coachs, avec les raisons d'écart.
+  if (o.cible === "independants") {
+    const NOMS: Record<string, string> = {
+      pas_d_email: "pas d'e-mail", pas_de_site: "pas de vrai site", trop_d_avis: "trop d'avis", reservation: "réservation déjà en ligne",
+      pas_independant: "pas un indépendant", site_muet: "site muet", opposition: "opposition", autre: "autre",
+    };
+    const raisons = Object.entries((o.raisons ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]);
+    return (
+      <p className="text-sm text-muted">
+        {formatNumber(num(o.recherches))} recherches · {formatNumber(num(o.fiches))} nouvelles fiches
+        {"hors_commune" in o && ` (dont ${formatNumber(num(o.hors_commune))} d'une commune voisine)`} ·{" "}
+        {formatNumber(num(o.deja_connues))} déjà connues · {formatNumber(num(o.avec_email))} avec e-mail ·{" "}
+        <strong>{formatNumber(num(o.qualifies))} qualifiés</strong>
+        {"recherches_evitees" in o && ` · ${formatNumber(num(o.recherches_evitees))} recherches évitées`}
+        {raisons.length > 0 && (
+          <span className="block">Écartés : {raisons.map(([r, n]) => `${NOMS[r] ?? r} ${n}`).join(" · ")}</span>
+        )}
+      </p>
+    );
+  }
   if (!("candidats" in o)) return null;
   const examines = num(o.candidats);
   const email = num(o.avec_email);
@@ -127,7 +147,7 @@ export default async function LoicPage({ searchParams }: {
       <PageHeader
         title={nom}
         description={CIBLE === "independants"
-          ? `Ton agent de prospection. ${nom} cherche les photographes et les coachs sur Google, ville par ville, dans toute la France en commençant par le Nord. Il garde ceux qui ont un site sans réservation en ligne ni tarifs, moins de 30 avis Google et un e-mail trouvable, et il écarte les clubs, associations, collectivités et agences. Il n'envoie rien à personne : Sid fait ensuite leur maquette et Valérie leur e-mail.`
+          ? `Ton agent de prospection. ${nom} cherche les photographes et les coachs sur Google, ville par ville, dans toute la France en commençant par le Nord. Il garde ceux qui ont un site sans réservation en ligne, moins de 50 avis Google et un e-mail trouvable (même dans les communes voisines), et il écarte les clubs, associations, collectivités et agences. Il n'envoie rien à personne : Sid fait ensuite leur maquette et Valérie leur e-mail.`
           : `Ton agent de prospection. ${nom} cherche d'abord les artisans du bâtiment dans la liste officielle RGE de l'ADEME (gratuite, e-mail souvent fourni) : la métropole lilloise, puis tout seul le reste du Nord, le Pas-de-Calais et les départements suivants quand elle est épuisée. Google complète si besoin. Il visite leur site, trouve leur e-mail et les note. Il n'envoie rien à personne : il prépare la liste des Prospects.`}
       >
         <div><Badge tone={state.tone}>{state.label}</Badge></div>
