@@ -357,6 +357,11 @@
   Photo « À propos » (27/11, demande de Broise) : du genre de l'indépendant (`agents/lib/genre.ts`, `devinerGenre` : prénom dans le nom
   de l'activité, puis dans l'e-mail, puis accords « passionnée / passionné » des textes ; sinon femme pour les photographes et le yoga,
   homme pour les coachs), `PORTRAITS` + `portraitPour` dans demo-independant.ts, calculé à l'affichage (vaut pour les anciennes maquettes).
+- Visionneuse des photos (1/12, demande de Broise, vue sur le site de Rémi) : `agents/lib/visionneuse.ts` (`avecVisionneuse`),
+  ajoutée par renderIndependant aux PHOTOGRAPHES seulement (maquettes ET vrais sites de Pedro) : clic sur une photo de
+  `#galerie` (et, pour « Studio », `.mosaique` / `.p-photos`) → photo entière en quasi plein écran sur fond opaque, flèches,
+  touches ← → / Échap, glisser du doigt, compteur « 2 / 6 », doublons retirés ; Unsplash chargé en 2000 px, sinon le plus
+  grand du srcset. Testé avec Playwright sur les 4 mises en page (ordinateur et téléphone).
 - Site définitif des photographes et coachs (27/11, demande de Broise, avant l'appel de Rémi) : Pedro (agents/site.ts,
   `preparerIndependant`, template `site-independant`) part de la maquette « indépendant » rendue avec des REPÈRES de photos
   (`jetonsReels` : reelL<n> / reelH<n> selon le sens, reelP0 = portrait ; `estEnHauteur` dans cadrage.ts les reconnaît) puis

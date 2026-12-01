@@ -11,6 +11,7 @@ import type { ReelIndependant } from "./site-reel.ts";
 import { jetonsReels, versVraiSite, type ContenuSiteIndependant } from "./site-independant.ts";
 import { devinerGenre, type Genre } from "./genre.ts";
 import { humaniserContenu } from "./humain.ts";
+import { avecVisionneuse } from "./visionneuse.ts";
 
 export type MetierIndependant = "Photographe" | "Coach sportif";
 
@@ -202,7 +203,9 @@ function avecPortrait(ph: string[], portrait: string): string[] {
 
 export function renderIndependant(c: ContenuIndependant): string {
   const html = avecCadrage(renderIndependantSansCadrage(c));
-  return c.reel ? versVraiSite(html, c as ContenuSiteIndependant) : html;
+  const page = c.reel ? versVraiSite(html, c as ContenuSiteIndependant) : html;
+  // 1/12 (demande de Broise) : photographes, un clic sur une photo du portfolio l'agrandit (maquette ET vrai site).
+  return c.metier === "Photographe" ? avecVisionneuse(page) : page;
 }
 
 function renderIndependantSansCadrage(c: ContenuIndependant): string {
