@@ -365,6 +365,9 @@
   Photo « À propos » (27/11, demande de Broise) : du genre de l'indépendant (`agents/lib/genre.ts`, `devinerGenre` : prénom dans le nom
   de l'activité, puis dans l'e-mail, puis accords « passionnée / passionné » des textes ; sinon femme pour les photographes et le yoga,
   homme pour les coachs), `PORTRAITS` + `portraitPour` dans demo-independant.ts, calculé à l'affichage (vaut pour les anciennes maquettes).
+- Photos des prestations de « Studio » (1/12, demande de Broise, maquette d'un vidéaste) : une prestation qui parle de format
+  horizontal / paysage / 16:9 / écran large (`enLargeur`, demo-photographe.ts) est illustrée par UNE photo horizontale en 16:9
+  (`.p-photos.large`), jamais par deux photos en hauteur.
 - Visionneuse des photos (1/12, demande de Broise, vue sur le site de Rémi) : `agents/lib/visionneuse.ts` (`avecVisionneuse`),
   ajoutée par renderIndependant aux PHOTOGRAPHES seulement (maquettes ET vrais sites de Pedro) : clic sur une photo de
   `#galerie` (et, pour « Studio », `.mosaique` / `.p-photos`) → photo entière en quasi plein écran sur fond opaque, flèches,

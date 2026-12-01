@@ -64,6 +64,11 @@ export function renderPhotographe(d: DonneesPhotographe): string {
   const galerie = m === 1 ? repartir(sansHaut, ["large", "haute", "haute", "large", "haute", "haute"])
     : m === 2 ? repartir(ph.slice(1, 7), ["haute", "haute", "haute", "haute", "haute", "haute"]) : ph.slice(1, 7);
   const portrait = ph[ph.length - 1];
+  // 1/12 (demande de Broise, maquette d'un vidéaste) : une prestation qui parle de format horizontal / paysage / 16:9 est
+  // illustrée par UNE photo horizontale en large, jamais par deux photos en hauteur.
+  const horizontales = ph.slice(0, -1).filter((id) => !estEnHauteur(id));
+  const enLargeur = (x: { titre: string; description: string }) =>
+    horizontales.length > 0 && /horizonta|paysage|panoram|16\s?[:/x×]\s?9|grand[- ]angle|[ée]cran large|format large|cin[ée]mascope/i.test(`${x.titre} ${x.description}`);
   const tarif = `<span class="todo">Votre tarif</span>`;
   const legende = `<p class="legende">Photos d'illustration : vos propres photos prendront leur place.</p>`;
 
@@ -148,7 +153,9 @@ export function renderPhotographe(d: DonneesPhotographe): string {
 <div id="prestations">${prestations.map((x, i) => `<section class="band prest${i % 2 ? " sombre" : ""}">
   <div class="p-txt"><p class="sur">Prestation ${String(i + 1).padStart(2, "0")}</p><h2>${e(x.titre)}</h2><p>${e(x.description)}</p>
     <div class="ctas"><a class="btn" href="#reserver">Réserver</a>${tarif}</div></div>
-  <div class="p-photos"><figure>${img(galerie[(2 * i + 3) % galerie.length], 800, "Photo d'illustration")}</figure><figure>${img(galerie[(2 * i + 4) % galerie.length], 800, "Photo d'illustration")}</figure></div>
+  ${enLargeur(x)
+    ? `<div class="p-photos large"><figure>${img(horizontales[i % horizontales.length], 1400, "Photo d'illustration")}</figure></div>`
+    : `<div class="p-photos"><figure>${img(galerie[(2 * i + 3) % galerie.length], 800, "Photo d'illustration")}</figure><figure>${img(galerie[(2 * i + 4) % galerie.length], 800, "Photo d'illustration")}</figure></div>`}
 </section>`).join("")}</div>
 <p class="legende band" style="padding-block:14px 0">Photos d'illustration : vos propres photos prendront leur place.</p>`;
   } else {
@@ -242,7 +249,7 @@ body{font-weight:400}
 .prest{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,80px);align-items:center}
 .prest h2{font-size:clamp(46px,5.5vw,80px)}.prest .p-txt>p:not(.sur){color:var(--doux);max-width:30em}
 .prest .ctas{margin-top:24px}
-.p-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.p-photos figure{aspect-ratio:3/4}.p-photos img{object-position:50% 30%}
+.p-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.p-photos figure{aspect-ratio:3/4}.p-photos.large{grid-template-columns:1fr}.p-photos.large figure{aspect-ratio:16/9}.p-photos img{object-position:50% 30%}
 .prest.sombre{background:#111;color:#f4f1ec}.prest.sombre .p-txt>p:not(.sur){color:rgba(244,241,236,.72)}
 .prest.sombre .p-txt{order:2}.prest.sombre .btn{background:#f4f1ec;color:#111;border-color:#f4f1ec}
 @media(max-width:820px){.hero,.prest{grid-template-columns:1fr}.prest.sombre .p-txt{order:0}}`,
