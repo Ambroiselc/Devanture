@@ -80,7 +80,16 @@ export const RECHERCHES_PAR_PASSAGE = 15;
  * Loïc fait la même recherche « identifiants seulement » (Text Search Essentials IDs Only, quota Google bien plus grand).
  * Une page dont moins de NOUVELLES_MIN fiches sont inconnues n'est pas demandée en recherche complète.
  */
-export const NOUVELLES_MIN = 3;
-/** Recherches « identifiants seulement » : plafond par passage et par mois (largement sous le quota gratuit de Google). */
-export const RECHERCHES_IDS_PAR_PASSAGE = 250;
-export const PLAFOND_RECHERCHES_IDS_MOIS = 9000;
+export const NOUVELLES_MIN = 5; // 1/12 après-midi (décision de Broise) : 3 → 5, le quota va d'abord aux villes neuves
+/**
+ * Recherches « identifiants seulement » : SANS plafond de gratuité chez Google (grille tarifaire, 1/12). Limites
+ * gardées seulement pour la durée du passage (Sid et Valérie tournent ensuite dans le même lancement de 60 min).
+ */
+export const RECHERCHES_IDS_PAR_PASSAGE = 400;
+export const DUREE_EXPLORATION_MS = 9 * 60_000;
+/**
+ * Pages laissées de côté (moins de NOUVELLES_MIN fiches nouvelles) : Loïc y revient quand il n'a plus de couple
+ * métier + commune jamais cherché, et seulement si la recherche date de plus de JOURS_AVANT_REVOIR jours (de
+ * nouvelles fiches apparaissent aussi avec le temps). Il paie alors dès qu'une page a au moins une fiche nouvelle.
+ */
+export const JOURS_AVANT_REVOIR = 30;

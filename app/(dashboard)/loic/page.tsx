@@ -63,6 +63,7 @@ function Bilan({ t }: { t: Task }) {
         {formatNumber(num(o.deja_connues))} déjà connues · {formatNumber(num(o.avec_email))} avec e-mail ·{" "}
         <strong>{formatNumber(num(o.qualifies))} qualifiés</strong>
         {"recherches_evitees" in o && ` · ${formatNumber(num(o.recherches_evitees))} recherches évitées`}
+        {num(o.revues) > 0 && ` · ${formatNumber(num(o.revues))} anciennes recherches revues`}
         {raisons.length > 0 && (
           <span className="block">Écartés : {raisons.map(([r, n]) => `${NOMS[r] ?? r} ${n}`).join(" · ")}</span>
         )}

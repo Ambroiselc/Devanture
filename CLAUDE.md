@@ -333,7 +333,15 @@
   C. adresses cachées par Cloudflare (data-cfemail, /cdn-cgi/l/email-protection) décodées (`decoderCfemail`, site.ts) ;
   D. règle assouplie (décision de Broise) : `AVIS_MAX` = 50, les tarifs affichés ne comptent plus (seule la réservation
   en ligne écarte) ; E. bilan : hors_commune, hors_france, recherches_ids, recherches_evitees, raisons (comptes par raison
-  courte), affiché sur /loic. Page /loic (1/12, demande de Broise) : tant que CIBLE = "independants", plus rien sur les
+  courte), affiché sur /loic. 1/12 après-midi (feu vert de Broise) : `NOUVELLES_MIN` = 5 ; tri préalable SANS plafond
+  mensuel (Text Search Essentials IDs Only = gratuit sans limite), limité par passage (`RECHERCHES_IDS_PAR_PASSAGE` 400,
+  `DUREE_EXPLORATION_MS` 9 min, car Sid et Valérie suivent dans le même lancement) ; fonction `chercher(…, seuil)` ;
+  pages « à revoir » : quand plus aucun couple neuf, Loïc reprend les recherches de plus de `JOURS_AVANT_REVOIR` (30) jours
+  avec un seuil de 1 (bilan `revues`). E-mails (site.ts) : jusqu'à 4 pages (contact d'abord, puis mentions légales, à propos),
+  adresses habituelles (/contact, /mentions-legales…) si le menu n'a pas de lien, entités lettre par lettre, %40, « arobase »,
+  « x @ y.fr », messageries ajoutées (proton, gmx, me.com…), sites sur plateforme (`PLATEFORMES_SITE` : wixsite, jimdo,
+  pixieset…) : adresse acceptée sur un autre domaine que celui du site.
+  Page /loic (1/12, demande de Broise) : tant que CIBLE = "independants", plus rien sur les
   artisans (lancement à la main, métiers, communes, fiches Google, scores, consignes) ; les réglages n'enregistrent alors que
   le nom, « Actif » et « Lancement automatique » (saveLoicSettings, sans champ `limite`).
 - Pas de marqueurs d'IA visibles (1/12, demande de Broise : « qu'un humain ne puisse pas penser que c'est fait par IA ») :

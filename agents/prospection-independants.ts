@@ -24,7 +24,7 @@ import { connecter, sansNul, type Sql } from "./lib/db.ts";
 import { http, httpTenace, SIMULATION, USER_AGENT } from "./lib/http.ts";
 import { analyserSite, estReseauSocial, hote } from "./lib/site.ts";
 import { ajouterResume, masquer } from "./lib/sortie-publique.ts";
-import { AVIS_MAX, DEPARTEMENTS_INDEPENDANTS, METIERS_INDEPENDANTS, nEstPasIndependant, NOUVELLES_MIN, PLAFOND_RECHERCHES_IDS_MOIS, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
+import { AVIS_MAX, DEPARTEMENTS_INDEPENDANTS, METIERS_INDEPENDANTS, nEstPasIndependant, DUREE_EXPLORATION_MS, JOURS_AVANT_REVOIR, NOUVELLES_MIN, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
 
 const { values: args } = parseArgs({ options: { recherches: { type: "string", default: String(RECHERCHES_PAR_PASSAGE) } } });
 
@@ -189,24 +189,17 @@ async function recherchesDuMois(sql: Sql): Promise<number> {
   return r?.n ?? 0;
 }
 
-async function recherchesIdsDuMois(sql: Sql): Promise<number> {
-  const [r] = await sql<{ n: number }[]>`
-    select coalesce(sum((output->>'recherches_ids')::int), 0)::int as n from public.tasks
-    where agent = 'prospection' and output ? 'recherches_ids' and started_at >= date_trunc('month', now())`;
-  return r?.n ?? 0;
-}
-
 type Bilan = {
   cible: string; recherches: number; fiches: number; deja_connues: number; hors_commune: number; hors_france: number;
   avec_email: number; qualifies: number; ecartes: number; opposes: number; erreurs: number;
-  recherches_ids: number; recherches_evitees: number; raisons: Record<string, number>; couples: string[]; arret?: string;
+  recherches_ids: number; recherches_evitees: number; revues: number; raisons: Record<string, number>; couples: string[]; arret?: string;
 };
 
 async function main() {
   const sql = connecter();
   const bilan: Bilan = {
     cible: "independants", recherches: 0, fiches: 0, deja_connues: 0, hors_commune: 0, hors_france: 0, avec_email: 0, qualifies: 0,
-    ecartes: 0, opposes: 0, erreurs: 0, recherches_ids: 0, recherches_evitees: 0, raisons: {}, couples: [], arret: undefined,
+    ecartes: 0, opposes: 0, erreurs: 0, recherches_ids: 0, recherches_evitees: 0, revues: 0, raisons: {}, couples: [], arret: undefined,
   };
   let taskId: string | null = null;
   try {
@@ -216,7 +209,9 @@ async function main() {
     const budget = Math.min(Number.parseInt(args.recherches!, 10) || RECHERCHES_PAR_PASSAGE, PLAFOND_MOIS - deja);
     if (budget <= 0) { console.log(`Plafond du mois atteint (${deja} recherches Google) : rien à faire.`); return; }
     // B : recherches « identifiants seulement » permises dans ce passage (0 = on fait comme avant, sans tri préalable).
-    const budgetIds = Math.max(0, Math.min(RECHERCHES_IDS_PAR_PASSAGE, PLAFOND_RECHERCHES_IDS_MOIS - (await recherchesIdsDuMois(sql))));
+    // 1/12 après-midi : plus de plafond mensuel (gratuit sans limite chez Google), seulement une limite par passage.
+    const budgetIds = RECHERCHES_IDS_PAR_PASSAGE;
+    const debut = Date.now();
     const vus = new Set<string>(); // fiches déjà rencontrées pendant ce passage
 
     const [tache] = await sql<{ id: string }[]>`
@@ -245,6 +240,57 @@ async function main() {
     const faits = new Set((await sql<{ metier: string; departement: string; commune: string }[]>`
       select metier, departement, commune from public.recherches_independants`).map((r) => cle(r.metier, r.departement, r.commune)));
 
+    // Une recherche (métier + commune) : tri préalable gratuit, puis recherche complète des pages utiles.
+    // seuil = fiches nouvelles qu'une page doit apporter pour être payée.
+    const chercher = async (metier: MetierIndep, texte: string, base: boolean, c: Commune, seuil: number) => {
+      let pages = base ? pagesPour(c.population) : 1;
+      // B : tri préalable. On ne garde que les pages jusqu'à la dernière qui apporte au moins NOUVELLES_MIN fiches inconnues.
+      if (bilan.recherches_ids + pages <= budgetIds) {
+        try {
+          const ids = await rechercherIds(texte, c, pages);
+          bilan.recherches_ids += ids.length;
+          const tous = ids.flat();
+          const connus = new Set(tous.length ? (await sql<{ google_place_id: string }[]>`
+            select google_place_id from public.prospects where google_place_id = any(${tous})`).map((r) => r.google_place_id) : []);
+          const nouvelles = ids.map((p) => p.filter((id) => !connus.has(id) && !vus.has(id)).length);
+          const derniere = nouvelles.findLastIndex((n) => n >= seuil);
+          bilan.recherches_evitees += ids.length - (derniere + 1);
+          pages = derniere + 1;
+        } catch (e) {
+          bilan.erreurs++;
+          console.log(`Tri préalable impossible (${(e as Error).message.slice(0, 120)}) : recherche complète.`);
+        }
+      }
+      let token: string | undefined;
+      for (let page = 0; page < pages && bilan.recherches < budget; page++) {
+        let lot: { fiches: Fiche[]; suivante: string | null };
+        try { lot = await rechercherLot(texte, c, token); }
+        catch (e) { bilan.erreurs++; console.log(`${metier} · ${c.nom} : ${(e as Error).message}`); break; }
+        bilan.recherches++;
+        for (const f of lot.fiches) {
+          if (vus.has(f.placeId)) { bilan.deja_connues++; continue; }
+          vus.add(f.placeId);
+          if (f.statut && f.statut !== "OPERATIONAL") continue;
+          // A : une fiche d'une commune voisine est gardée, rangée dans sa vraie commune.
+          let lieu = { ville: c.nom, cp: f.adresse.match(/\b(\d{5})\b/)?.[1] ?? c.codesPostaux[0] ?? null };
+          if (!dansLaCommune(f, c)) {
+            const vraie = communeDeLAdresse(f.adresse);
+            if (!vraie) { bilan.hors_france++; continue; }
+            lieu = vraie;
+            bilan.hors_commune++;
+          }
+          const [connu] = await sql`select 1 from public.prospects where google_place_id = ${f.placeId}`;
+          if (connu) { bilan.deja_connues++; continue; }
+          bilan.fiches++;
+          await traiter(sql, campagneId, metier, lieu, f, bilan);
+        }
+        if (!lot.suivante) break;
+        token = lot.suivante;
+        await new Promise((r) => setTimeout(r, 2000)); // Google demande un court délai avant la page suivante
+      }
+    };
+    const tropLong = () => Date.now() - debut > DUREE_EXPLORATION_MS;
+
     dehors: for (const dep of DEPARTEMENTS) {
       const communes = await communesDuDepartement(dep);
       for (const c of communes) {
@@ -255,61 +301,42 @@ async function main() {
           const nomRecherche = base ? metier : `${metier} · ${texte}`;
           if (faits.has(cle(nomRecherche, dep, c.nom))) continue;
           if (bilan.recherches >= budget) { bilan.arret = `Budget de ${budget} recherche(s) atteint.`; break dehors; }
+          if (tropLong()) { bilan.arret = "Temps d'exploration écoulé (la suite au prochain passage)."; break dehors; }
           faits.add(cle(nomRecherche, dep, c.nom));
           bilan.couples.push(`${nomRecherche} · ${c.nom}`);
           const avant = { recherches: bilan.recherches, fiches: bilan.fiches, qualifies: bilan.qualifies };
-          let pages = base ? pagesPour(c.population) : 1;
-          // B : tri préalable. On ne garde que les pages jusqu'à la dernière qui apporte au moins NOUVELLES_MIN fiches inconnues.
-          if (bilan.recherches_ids + pages <= budgetIds) {
-            try {
-              const ids = await rechercherIds(texte, c, pages);
-              bilan.recherches_ids += ids.length;
-              const tous = ids.flat();
-              const connus = new Set(tous.length ? (await sql<{ google_place_id: string }[]>`
-                select google_place_id from public.prospects where google_place_id = any(${tous})`).map((r) => r.google_place_id) : []);
-              const nouvelles = ids.map((p) => p.filter((id) => !connus.has(id) && !vus.has(id)).length);
-              const derniere = nouvelles.findLastIndex((n) => n >= NOUVELLES_MIN);
-              bilan.recherches_evitees += ids.length - (derniere + 1);
-              pages = derniere + 1;
-            } catch (e) {
-              bilan.erreurs++;
-              console.log(`Tri préalable impossible (${(e as Error).message.slice(0, 120)}) : recherche complète.`);
-            }
-          }
-          let token: string | undefined;
-          for (let page = 0; page < pages && bilan.recherches < budget; page++) {
-            let lot: { fiches: Fiche[]; suivante: string | null };
-            try { lot = await rechercherLot(texte, c, token); }
-            catch (e) { bilan.erreurs++; console.log(`${metier} · ${c.nom} : ${(e as Error).message}`); break; }
-            bilan.recherches++;
-            for (const f of lot.fiches) {
-              if (vus.has(f.placeId)) { bilan.deja_connues++; continue; }
-              vus.add(f.placeId);
-              if (f.statut && f.statut !== "OPERATIONAL") continue;
-              // A : une fiche d'une commune voisine est gardée, rangée dans sa vraie commune.
-              let lieu = { ville: c.nom, cp: f.adresse.match(/\b(\d{5})\b/)?.[1] ?? c.codesPostaux[0] ?? null };
-              if (!dansLaCommune(f, c)) {
-                const vraie = communeDeLAdresse(f.adresse);
-                if (!vraie) { bilan.hors_france++; continue; }
-                lieu = vraie;
-                bilan.hors_commune++;
-              }
-              const [connu] = await sql`select 1 from public.prospects where google_place_id = ${f.placeId}`;
-              if (connu) { bilan.deja_connues++; continue; }
-              bilan.fiches++;
-              await traiter(sql, campagneId, metier, lieu, f, bilan);
-            }
-            if (!lot.suivante) break;
-            token = lot.suivante;
-            await new Promise((r) => setTimeout(r, 2000)); // Google demande un court délai avant la page suivante
-          }
+          await chercher(metier, texte, base, c, NOUVELLES_MIN);
           await sql`insert into public.recherches_independants (metier, departement, commune, recherches, fiches, qualifies)
                     values (${nomRecherche}, ${dep}, ${c.nom}, ${bilan.recherches - avant.recherches}, ${bilan.fiches - avant.fiches}, ${bilan.qualifies - avant.qualifies})
                     on conflict do nothing`;
         }
       }
     }
-    if (!bilan.arret && bilan.recherches < budget) bilan.arret = "Toutes les communes de France prévues ont été cherchées.";
+    // 1/12 après-midi (demande de Broise : ne rien perdre) : plus aucune recherche neuve possible → Loïc revient sur les
+    // recherches faites il y a plus de JOURS_AVANT_REVOIR jours, et paie dès qu'une page a au moins une fiche nouvelle.
+    if (!bilan.arret && bilan.recherches < budget) {
+      const anciennes = await sql<{ metier: string; departement: string; commune: string }[]>`
+        select metier, departement, commune from public.recherches_independants
+        where fait_le < now() - make_interval(days => ${JOURS_AVANT_REVOIR}) order by fait_le limit 300`;
+      const parDep = new Map<string, Commune[]>();
+      for (const r of anciennes) {
+        if (bilan.recherches >= budget || tropLong()) break;
+        const [nomMetier, variante] = r.metier.split(" · ") as [MetierIndep, string | undefined];
+        if (!(METIERS_INDEPENDANTS as readonly string[]).includes(nomMetier)) continue;
+        if (!parDep.has(r.departement)) parDep.set(r.departement, await communesDuDepartement(r.departement));
+        const c = parDep.get(r.departement)!.find((x) => x.nom === r.commune);
+        if (!c) continue;
+        const avant = { recherches: bilan.recherches, fiches: bilan.fiches, qualifies: bilan.qualifies };
+        bilan.couples.push(`(revue) ${r.metier} · ${c.nom}`);
+        await chercher(nomMetier, variante ?? RECHERCHE_METIER[nomMetier], !variante, c, 1);
+        bilan.revues++;
+        await sql`update public.recherches_independants set fait_le = now(),
+                    recherches = recherches + ${bilan.recherches - avant.recherches}, fiches = fiches + ${bilan.fiches - avant.fiches},
+                    qualifies = qualifies + ${bilan.qualifies - avant.qualifies}
+                  where metier = ${r.metier} and departement = ${r.departement} and commune = ${r.commune}`;
+      }
+    }
+    if (!bilan.arret && bilan.recherches < budget) bilan.arret = "Toutes les communes de France prévues ont été cherchées (et rien à revoir pour l'instant).";
     await sql`update public.tasks set status = 'terminee', finished_at = now(), output = ${sql.json(bilan as never)} where id = ${taskId}`;
     const raisons = Object.entries(bilan.raisons).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(", ");
     const md = `## Loïc · photographes et coachs\n\n${bilan.recherches} recherche(s) Google (${deja + bilan.recherches} ce mois-ci sur ${PLAFOND_MOIS}), ${bilan.fiches} nouvelle(s) fiche(s) (dont ${bilan.hors_commune} d'une commune voisine), ${bilan.deja_connues} déjà connue(s), ${bilan.avec_email} avec e-mail, **${bilan.qualifies} qualifié(s)**, ${bilan.ecartes} écarté(s)${raisons ? ` (${raisons})` : ""}.\n\nTri préalable : ${bilan.recherches_ids} recherche(s) « identifiants seulement », ${bilan.recherches_evitees} recherche(s) complète(s) évitée(s).\n\n${bilan.arret ?? ""}\n`;

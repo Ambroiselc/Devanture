@@ -31,7 +31,16 @@ const WEBMAILS = [
   "gmail.com", "hotmail.fr", "hotmail.com", "outlook.fr", "outlook.com", "live.fr", "live.com",
   "yahoo.fr", "yahoo.com", "orange.fr", "wanadoo.fr", "free.fr", "sfr.fr", "neuf.fr", "bbox.fr",
   "laposte.net", "icloud.com", "aol.com", "numericable.fr",
+  // 1/12 : messageries courantes qui manquaient.
+  "proton.me", "protonmail.com", "gmx.fr", "gmx.com", "me.com", "mac.com", "msn.com", "hotmail.be", "yahoo.be",
+  "club-internet.fr", "aliceadsl.fr", "cegetel.net", "mailo.com",
 ];
+
+/**
+ * 1/12 : sites faits sur une plateforme (« julie.wixsite.com », « monsite.jimdofree.com »…). Le domaine du site n'est pas
+ * le sien : on accepte alors son adresse sur un autre domaine (« contact@julie-photo.fr »), sauf celle de la plateforme.
+ */
+const PLATEFORMES_SITE = /(?:^|\.)(?:wixsite\.com|wix\.com|jimdofree\.com|jimdosite\.com|jimdo\.com|webnode\.fr|webnode\.page|e-monsite\.com|squarespace\.com|wordpress\.com|over-blog\.com|site123\.me|godaddysites\.com|business\.site|canva\.site|my\.canva\.site|carrd\.co|strikingly\.com|weebly\.com|blogspot\.com|webflow\.io|pixieset\.com|format\.com|smugmug\.com|zenfolio\.com|myportfolio\.com)$/i;
 
 /** Adresses de service (support, administration…) : jamais celles de la personne. Aussi vérifié à l'envoi (envoi.ts). */
 export const ADRESSE_GENERIQUE = /^(support|help|aide|assistance|admin|administrat\w*|webmaster|hostmaster|postmaster|no-?reply|privacy|dpo|rgpd|legal|abuse|billing|sales)@/i;
@@ -73,6 +82,12 @@ function decoder(html: string): string {
       (tout, a?: string, b?: string) => { const e = decoderCfemail(a ?? b ?? ""); return e ? ` ${e} ` : tout; })
     .replace(/&#64;|&#x40;|&commat;/gi, "@")
     .replace(/&#46;|&#x2e;|&period;/gi, ".")
+    // 1/12 : adresse écrite lettre par lettre en entités (« &#99;&#111;… »), encodée dans un lien (%40), ou « arobase » en clair.
+    .replace(/&#(\d{2,3});/g, (t, n: string) => { const c = Number(n); return c >= 45 && c <= 122 ? String.fromCharCode(c) : t; })
+    .replace(/&#x([0-9a-f]{2});/gi, (t, n: string) => { const c = Number.parseInt(n, 16); return c >= 45 && c <= 122 ? String.fromCharCode(c) : t; })
+    .replace(/%40/g, "@")
+    .replace(/([a-z0-9._-])\s+(?:arobase|\(a\))\s+([a-z0-9-])/gi, "$1@$2")
+    .replace(/([a-z0-9._-]) ?@ ?([a-z0-9-]+\.[a-z]{2,})/gi, "$1@$2")
     .replace(/\s*[[(]\s*(?:at|arobase)\s*[\])]\s*/gi, "@")
     .replace(/\s*[[(]\s*(?:dot|point)\s*[\])]\s*/gi, ".");
 }
@@ -98,7 +113,10 @@ export function extraireEmails(html: string, siteHote: string | null): string[] 
   return [...trouves].filter((email) => {
     const domaine = email.split("@")[1];
     if (/^(example|exemple|domain|email)\.[a-z]+$|sentry|wixpress/.test(domaine)) return false;
-    return WEBMAILS.includes(domaine) || (!!principal && domainePrincipal(domaine) === principal);
+    if (WEBMAILS.includes(domaine)) return true;
+    // Site sur une plateforme : son adresse peut être sur un autre domaine (pas celui de la plateforme).
+    if (siteHote && PLATEFORMES_SITE.test(siteHote)) return !PLATEFORMES_SITE.test(domaine) && !/wix|jimdo|squarespace|webnode|godaddy|canva|weebly|webflow|pixieset/.test(domaine);
+    return !!principal && domainePrincipal(domaine) === principal;
   });
 }
 
@@ -157,18 +175,32 @@ async function lirePage(url: string): Promise<{ html: string; url: string } | nu
 
 /** Liens internes vers les pages où l'adresse e-mail se trouve souvent. */
 function pagesContact(html: string, base: string): string[] {
-  const liens = new Set<string>();
+  // 1/12 : jusqu'à 4 pages, la page contact d'abord, puis mentions légales, à propos, infos pratiques ; si le site n'a
+  // aucun de ces liens (menu en JavaScript), on essaie les adresses habituelles (/contact, /mentions-legales…).
+  const liens = new Map<string, number>();
+  const rang = (t: string) => /contact|[ée]crire|joindre|coordonn/i.test(t) ? 0 : /mention|legal|l[ée]gales/i.test(t) ? 1 : 2;
   for (const m of html.matchAll(/<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     const [, href, label] = m;
-    if (!/contact|mention|legal|l[ée]gales|a-propos|qui-sommes/i.test(`${href} ${label}`)) continue;
+    const t = `${href} ${label}`;
+    if (!/contact|[ée]crire|joindre|coordonn|mention|legal|l[ée]gales|a-propos|qui-suis|qui-sommes|infos?-pratiques|about/i.test(t)) continue;
     try {
       const u = new URL(href, base);
-      if (u.hostname === new URL(base).hostname) liens.add(u.toString());
+      u.hash = "";
+      if (u.hostname === new URL(base).hostname && u.toString() !== base) liens.set(u.toString(), Math.min(liens.get(u.toString()) ?? 9, rang(t)));
     } catch {
       /* lien invalide : ignoré */
     }
   }
-  return [...liens].slice(0, 2);
+  const trouves = [...liens].sort((a, b) => a[1] - b[1]).map(([u]) => u);
+  if (trouves.length === 0) {
+    try {
+      const racine = new URL("/", base);
+      for (const chemin of ["contact", "mentions-legales", "contact.html", "a-propos"]) trouves.push(new URL(chemin, racine).toString());
+    } catch {
+      /* base invalide */
+    }
+  }
+  return trouves.slice(0, 4);
 }
 
 export async function analyserSite(site: string | null): Promise<AnalyseSite> {
