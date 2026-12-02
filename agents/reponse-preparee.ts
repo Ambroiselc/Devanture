@@ -42,6 +42,10 @@ try {
                       ${objetReponse(recu.subject)}, ${corps}, 'valide', 'broise', ${recu.category})`;
     console.log("Réponse préparée : Inès l'envoie à l'étape suivante.");
   }
+} catch (err) {
+  // Raison visible dans les annotations (journal public) : uniquement nos propres messages, jamais de donnée du prospect.
+  console.log(`::error title=Réponse préparée::${(err as Error).message.replace(/[\r\n]+/g, " ").slice(0, 300)}`);
+  process.exitCode = 1;
 } finally {
   await sql.end();
 }
