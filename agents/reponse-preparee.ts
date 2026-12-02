@@ -27,8 +27,16 @@ try {
     select body_text from public.mailbox_messages
     where prospect_id = ${p.id} and direction = 'sortant' and status = 'envoye' order by coalesce(sent_at, created_at) desc limit 1`;
   if (!recu || !envoye) throw new Error("Fil introuvable (aucun message reçu ou envoyé).");
-  const salutation = envoye.body_text.trim().split("\n")[0].trim();
-  if (!/^bonjour\b/i.test(salutation) || salutation.length > 40) throw new Error("Salutation introuvable dans le dernier message envoyé.");
+  // « Bonjour Rémi, » au début d'un de nos messages (le plus récent d'abord), sinon « Bonjour, ».
+  const nos = await sql<{ body_text: string }[]>`
+    select body_text from public.mailbox_messages where prospect_id = ${p.id} and direction = 'sortant'
+    order by coalesce(sent_at, created_at) desc limit 5`;
+  let salutation = "Bonjour,";
+  for (const m of [envoye, ...nos]) {
+    const t = m.body_text.trim().match(/^bonjour\s+([a-zà-öø-ÿ'-]{2,20})\s*[,.!\n]/i);
+    if (t) { salutation = `Bonjour ${t[1]},`; break; }
+  }
+  console.log(salutation === "Bonjour," ? "Salutation : « Bonjour, » (pas de prénom trouvé)." : "Salutation : « Bonjour » + prénom.");
   const [r] = await sql<{ signature: string | null }[]>`select signature from public.agent_settings where agent = 'boite'`;
   let signature = r?.signature?.trim() || "Ambroise Le Clerc\nDevanture";
   if (estIndependant(p.category)) signature = signature.replace(/sites web pour les artisans\b/, "sites web pour les indépendants et les artisans");
