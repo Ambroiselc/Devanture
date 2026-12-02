@@ -83,6 +83,16 @@ try {
     from public.emails e join public.prospects p on p.id = e.prospect_id
     where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif"]})
     group by 1 order by 1`);
+  // 2/12 : fil des prospects intéressés (dates, sens, catégorie ; jamais le contenu dans ce journal public).
+  t("Intéressés : messages (prospect n° | date | sens | catégorie | statut)", await sql`
+    select dense_rank() over (order by p.id)::int prospect_n, to_char(coalesce(m.received_at, m.created_at) at time zone 'Europe/Paris', 'DD/MM HH24:MI') quand,
+           m.direction sens, coalesce(m.category, '-') categorie, m.status statut
+    from public.prospects p join public.mailbox_messages m on m.prospect_id = p.id
+    where p.status = 'interesse' and p.is_demo = false order by p.id, coalesce(m.received_at, m.created_at)`);
+  t("Intéressés : notes d'appel (prospect n° | lignes [Appel …])", await sql`
+    select dense_rank() over (order by p.id)::int prospect_n,
+           coalesce((select string_agg(left(l, 40), ' / ') from regexp_split_to_table(coalesce(p.notes, ''), E'\\n') l where l like '[Appel%'), '-') appels
+    from public.prospects p where p.status = 'interesse' and p.is_demo = false`);
   t("Prospects par statut (hors fictifs)", await sql`
     select status, count(*)::int n, count(*) filter (where email is not null)::int avec_email
     from public.prospects where is_demo = false group by 1 order by 2 desc`);
