@@ -78,6 +78,69 @@ export const nEstPasIndependant = (nom: string | null | undefined): boolean =>
   Boolean(nom && (PAS_INDEPENDANT.test(nom) || SIGLE_ASSO.test(nom.trim())));
 
 /**
+ * 2/12 (demande de Broise : « que Loïc et Coco ne laissent plus passer d'erreurs comme ça ») : le métier de la fiche
+ * colle-t-il à ce que Google a renvoyé ? Utilisé par Loïc (à la recherche, puis avec le texte du site, et en rattrapage),
+ * par Coco (vérification par le code, avant toute relecture) et à l'envoi (dernier filet).
+ *   - pas un indépendant (club, collectivité, agence…) → écarter ;
+ *   - un bilan de compétences rangé ailleurs → le ranger en « Bilan de compétences » ;
+ *   - un autre métier (sophrologue, naturopathe, kiné, institut de beauté… pour un coach ; studio de yoga, imprimerie,
+ *     magasin… pour un photographe) → écarter, sauf si le nom dit AUSSI le métier cherché (« Coach sportif & naturopathe »).
+ */
+const AUTRES_METIERS_COACH: [RegExp, string][] = [
+  [/sophrolog/i, "sophrologue"], [/naturopath/i, "naturopathe"], [/hypno/i, "hypnothérapeute"],
+  [/psycholog|psychoth[ée]rap|psychopratic|psychanaly/i, "psychologue ou psychothérapeute"], [/nutrition|di[ée]t[ée]tic/i, "nutritionniste ou diététicien"],
+  [/ost[ée]opath|[ée]tiopath|chiropract/i, "ostéopathe"], [/kin[ée]sith[ée]rap|\bkin[ée]\b/i, "kinésithérapeute"], [/r[ée]flexolog/i, "réflexologue"],
+  [/masseu|massage|spa\b/i, "massage"], [/[ée]nerg[ée]tic|magn[ée]tis|reiki|chaman|voyan|m[ée]dium|astrolog/i, "soins énergétiques"],
+  [/podolog|infirmi|m[ée]decin|docteur|\bdr\.?\s|pharmac|orthophon/i, "santé"], [/coiff|esth[ée]ti|onglerie|beaut[ée]|barbier|tatou|maquill/i, "beauté"],
+  [/auto-?[ée]cole|avocat|comptab|immobili|assuranc|traiteur|restaurant|boutique|magasin/i, "commerce ou service"],
+  [/photograph|vid[ée]aste/i, "photographe"],
+];
+const AUTRES_METIERS_PHOTO: [RegExp, string][] = [
+  [/yoga|pilates|fitness|danse|coach/i, "sport ou coaching"], [/imprim|reprograph|photomaton|magasin|boutique|\bfnac\b|\blabo\b|laboratoire/i, "commerce photo ou imprimerie"],
+  [/coiff|esth[ée]ti|onglerie|beaut[ée]|tatou|maquill/i, "beauté"], [/agence|immobili|mariage cl[ée] en main|wedding planner|traiteur|location/i, "autre service"],
+];
+const MOTS_COACH = /coach|sport|fitness|yoga|pilates|running|training|entra[iî]n|muscu|remise en forme|boxe|cross-?fit|personal/i;
+const MOTS_PHOTO = /photo|vid[ée]o|studio|image|film|shooting/i;
+
+export type VerifMetier =
+  | { ok: true }
+  | { ok: false; action: "ecarter"; pourquoi: string }
+  | { ok: false; action: "ranger"; metier: MetierIndep; pourquoi: string };
+
+export function verifierMetier(nom: string | null | undefined, categorie: string | null | undefined, texteSite?: string | null): VerifMetier {
+  if (nEstPasIndependant(nom)) return { ok: false, action: "ecarter", pourquoi: "Pas un indépendant (club, association, collectivité, agence, école…)." };
+  const n = nom ?? "";
+  if (categorie === "Photographe") {
+    const autre = AUTRES_METIERS_PHOTO.find(([re]) => re.test(n));
+    // « Photo » dans le nom sauve un studio de yoga-photo, jamais une imprimerie ou un magasin.
+    if (autre && (autre[1].startsWith("commerce") || !/photo/i.test(n))) return { ok: false, action: "ecarter", pourquoi: `Autre métier (${autre[1]}) : pas un photographe.` };
+    if (!MOTS_PHOTO.test(n) && texteSite) {
+      const t = texteSite.toLowerCase();
+      if ((t.match(/photo|shooting|s[ée]ance photo|reportage/g) ?? []).length < 2) return { ok: false, action: "ecarter", pourquoi: "Son site ne parle pas de photo : pas un photographe." };
+    }
+    return { ok: true };
+  }
+  if (categorie === "Coach sportif" || categorie === "Bilan de compétences") {
+    if (estBilanCompetences(n, texteSite)) {
+      return categorie === "Bilan de compétences" ? { ok: true }
+        : { ok: false, action: "ranger", metier: "Bilan de compétences", pourquoi: "Bilan de compétences, pas coach sportif." };
+    }
+    const autre = AUTRES_METIERS_COACH.find(([re]) => re.test(n));
+    if (autre && !(categorie === "Coach sportif" ? MOTS_COACH : /coach|bilan|carri[eè]re|reconversion/i).test(n.replace(autre[0], ""))) {
+      return { ok: false, action: "ecarter", pourquoi: `Autre métier (${autre[1]}) : pas la cible.` };
+    }
+    if (categorie === "Coach sportif" && texteSite) {
+      const t = texteSite.toLowerCase();
+      const sport = (t.match(/sport|fitness|musculation|cardio|remise en forme|perte de poids|running|course|yoga|pilates|entra[iî]nement|renforcement|boxe|s[ée]ance/g) ?? []).length;
+      const ailleurs = AUTRES_METIERS_COACH.slice(0, 11).find(([re]) => (t.match(new RegExp(re.source, "gi")) ?? []).length >= 3);
+      if (ailleurs && sport <= 1) return { ok: false, action: "ecarter", pourquoi: `Son site parle de ${ailleurs[1]}, pas de sport.` };
+    }
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+/**
  * Départements parcourus, dans l'ordre. 30/11 (demande de Broise : la zone du Nord s'épuisait en une semaine) : toute la
  * France métropolitaine, par proximité : Hauts-de-France, Île-de-France, Grand Est, Normandie, Centre, Bourgogne-Franche-Comté,
  * Pays de la Loire, Bretagne, Nouvelle-Aquitaine, Auvergne-Rhône-Alpes, Occitanie, Provence-Alpes-Côte d'Azur, Corse.

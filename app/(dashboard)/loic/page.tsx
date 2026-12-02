@@ -53,7 +53,7 @@ function Bilan({ t }: { t: Task }) {
   if (o.cible === "independants") {
     const NOMS: Record<string, string> = {
       pas_d_email: "pas d'e-mail", pas_de_site: "pas de vrai site", trop_d_avis: "trop d'avis", reservation: "réservation déjà en ligne",
-      pas_independant: "pas un indépendant", site_muet: "site muet", opposition: "opposition", autre: "autre",
+      pas_independant: "pas un indépendant", autre_metier: "autre métier", site_muet: "site muet", opposition: "opposition", autre: "autre",
     };
     const raisons = Object.entries((o.raisons ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]);
     return (

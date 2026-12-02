@@ -25,7 +25,7 @@ import { coutEur, MODELE } from "./haiku.ts";
 import { LIEN_DEMO } from "./redaction-email.ts";
 import { phrasesTropLongues } from "./style.ts";
 import { METIERS } from "./metiers.ts";
-import { campagneDuMetier, estIndependant } from "./cible.ts";
+import { campagneDuMetier, estIndependant, verifierMetier } from "./cible.ts";
 
 /** D'où vient le problème d'un e-mail gardé (30/10) : qui doit le régler. */
 export type Cause = "email" | "maquette" | "artisan" | "autre";
@@ -87,7 +87,7 @@ export function decouper(corps: string): { message: string; fin: string } {
  * « ecarter » (l'artisan n'est pas à contacter), « annuler » (e-mail à ne pas envoyer), « maquette » (Sid), « email » (Valérie).
  */
 type Reglement = "ecarter" | "annuler" | "maquette" | "email";
-interface Probleme { texte: string; reglement: Reglement }
+interface Probleme { texte: string; reglement: Reglement; metier?: string }
 async function verifierParLeCode(sql: Sql, e: ARelire): Promise<Probleme[]> {
   const p: Probleme[] = [];
   const ajouter = (texte: string, reglement: Reglement) => p.push({ texte, reglement });
@@ -100,6 +100,13 @@ async function verifierParLeCode(sql: Sql, e: ARelire): Promise<Probleme[]> {
       select count(*)::int as deja from public.emails x join public.prospects q on q.id = x.prospect_id
       where lower(q.email) = lower(${e.email}) and q.id <> ${e.prospect_id} and x.status in ('envoye', 'repondu')`;
     if (deja) ajouter("cette adresse a déjà reçu un e-mail pour une autre fiche (doublon)", "ecarter");
+  }
+  // 2/12 (demande de Broise, après une coach en bilans de compétences contactée comme « coach sportif ») : le métier de la
+  // fiche est vérifié par le code AVANT toute relecture (même règle que Loïc : verifierMetier, cible.ts).
+  if (!e.relance_de && estIndependant(e.category)) {
+    const v = verifierMetier(e.name, e.category);
+    if (!v.ok && v.action === "ecarter") ajouter(`métier faux : ${v.pourquoi}`, "ecarter");
+    else if (!v.ok) p.push({ texte: `métier faux : ${v.pourquoi}`, reglement: "maquette", metier: v.metier });
   }
   if (!e.slug) ajouter("la maquette n'a pas d'adresse publique", "maquette");
   else if (e.website_status && !["pret", "publie"].includes(e.website_status)) ajouter(`la maquette n'est pas prête (${e.website_status})`, "maquette");
@@ -168,7 +175,8 @@ IMPORTANT : cet e-mail s'adresse à la NOUVELLE CIBLE de Devanture (26/11), pas 
 - 2/12 : vérifie que le métier colle. Si le nom ou les textes montrent un bilan de compétences, une reconversion ou un coaching professionnel alors que le métier est « Coach sportif » (ou l'inverse), garde avec cause « maquette » et metier « Bilan de compétences » (ou « Coach sportif »).
 - Il a déjà un site, sans réservation en ligne (Loïc l'a vérifié ; ses tarifs sont peut-être déjà sur son site). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
 - La maquette contient ses prestations, une galerie de photos d'illustration, une page « à propos » et un bloc de réservation en ligne (le client choisit prestation, jour et heure). « Réserver en ligne », « à toute heure », « sans attendre votre réponse » sont donc exacts.
-- Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.`;
+- Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.
+- 2/12 : lis le NOM et les textes avec attention. Si la personne fait un autre métier que photographe, coach sportif ou bilan de compétences (sophrologue, naturopathe, hypnothérapeute, psychologue, kiné, ostéopathe, masseur, diététicien, institut de beauté, imprimerie…), garde avec cause « artisan » : ce n'est pas la cible, et l'appeler « coach » la vexerait.`;
 
 const OUTIL = {
   name: "relire_email",
@@ -395,7 +403,7 @@ export async function relire(sql: Sql, opts: { max: number; taskId: string | nul
         // Le règlement le plus fort l'emporte : écarter > annuler > maquette > e-mail.
         const ordre: Reglement[] = ["ecarter", "annuler", "maquette", "email"];
         const reglement = ordre.find((r) => problemes.some((x) => x.reglement === r)) ?? "email";
-        const fait = await regler(sql, e, problemes.map((x) => x.texte).join(" ; "), reglement, null);
+        const fait = await regler(sql, e, problemes.map((x) => x.texte).join(" ; "), reglement, problemes.find((x) => x.metier)?.metier ?? null);
         await compter(fait, e, problemes.map((x) => x.texte).join(" ; "), null);
         continue;
       }

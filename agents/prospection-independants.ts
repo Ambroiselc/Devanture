@@ -24,7 +24,7 @@ import { connecter, sansNul, type Sql } from "./lib/db.ts";
 import { http, httpTenace, SIMULATION, USER_AGENT } from "./lib/http.ts";
 import { analyserSite, estReseauSocial, hote } from "./lib/site.ts";
 import { ajouterResume, masquer } from "./lib/sortie-publique.ts";
-import { AVIS_MAX, CAMPAGNE_BILANS, CAMPAGNE_PRINCIPALE, DEPARTEMENTS_INDEPENDANTS, estBilanCompetences, METIER_BILAN, METIERS_INDEPENDANTS, nEstPasIndependant, DUREE_EXPLORATION_MS, JOURS_AVANT_REVOIR, NOUVELLES_MIN, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
+import { AVIS_MAX, CAMPAGNE_BILANS, CAMPAGNE_PRINCIPALE, DEPARTEMENTS_INDEPENDANTS, estBilanCompetences, METIER_BILAN, METIERS_INDEPENDANTS, verifierMetier, DUREE_EXPLORATION_MS, JOURS_AVANT_REVOIR, NOUVELLES_MIN, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
 
 const { values: args } = parseArgs({ options: { recherches: { type: "string", default: String(RECHERCHES_PAR_PASSAGE) } } });
 
@@ -146,6 +146,7 @@ function communeDeLAdresse(adresse: string): { cp: string; ville: string } | nul
 /** E (1/12) : raison d'écart courte, pour compter (le texte complet reste sur la fiche). */
 function raisonCourte(raison: string): string {
   if (raison.startsWith("Pas un indépendant")) return "pas_independant";
+  if (raison.startsWith("Autre métier") || raison.startsWith("Son site parle de") || raison.startsWith("Son site ne parle pas")) return "autre_metier";
   if (raison.includes("avis Google")) return "trop_d_avis";
   if (raison.startsWith("Pas de vrai site")) return "pas_de_site";
   if (raison.startsWith("Son site ne répond")) return "site_muet";
@@ -256,12 +257,16 @@ async function main() {
     const enAttente = await sql<{ id: string; name: string }[]>`
       select id, name from public.prospects
       where campaign_id = any(${[campagneId, campagneBilansId]}) and status in ('qualifie', 'demo_prete')`;
-    const aRetirer = enAttente.filter((p) => nEstPasIndependant(p.name)).map((p) => p.id);
+    // 2/12 : même vérification que pour les nouvelles fiches (autre métier : sophrologue, kiné, imprimerie…).
+    const enAttenteCat = await sql<{ id: string; category: string | null }[]>`
+      select id, category from public.prospects where id = any(${enAttente.map((p) => p.id)})`;
+    const cat = new Map(enAttenteCat.map((p) => [p.id, p.category]));
+    const aRetirer = enAttente.filter((p) => { const v = verifierMetier(p.name, cat.get(p.id)); return !v.ok && v.action === "ecarter"; }).map((p) => p.id);
     if (aRetirer.length) {
       await sql`update public.emails set status = 'annule'
                 where prospect_id = any(${aRetirer}) and sent_at is null and status in ('brouillon', 'a_valider', 'valide')`;
       await sql`update public.prospects set status = 'ecarte',
-                score_reason = 'Pas un indépendant (club, association, collectivité, agence, école…).', updated_at = now()
+                score_reason = 'Pas la cible : pas un indépendant ou autre métier (rattrapage).', updated_at = now()
                 where id = any(${aRetirer})`;
       console.log(`${aRetirer.length} fiche(s) déjà retenue(s) écartée(s) : pas des indépendants.`);
     }
@@ -399,18 +404,22 @@ async function campagne(sql: Sql, nom: string): Promise<string> {
 
 async function traiter(sql: Sql, campagnes: { principale: string; bilans: string }, metierCherche: MetierIndep, lieu: { ville: string; cp: string | null }, f: Fiche, bilan: Bilan) {
   // 2/12 : un professionnel du bilan de compétences n'est jamais rangé en « coach sportif » (nom, puis texte de son site).
-  let metier: MetierIndep = metierCherche !== "Photographe" && estBilanCompetences(f.nom) ? METIER_BILAN : metierCherche;
+  let metier: MetierIndep = metierCherche;
   let raison: string | null = null;
+  // 2/12 (demande de Broise) : métier vérifié sur le nom (verifierMetier, cible.ts), puis sur le texte du site.
+  const avant = verifierMetier(f.nom, metier);
+  if (!avant.ok && avant.action === "ranger") metier = avant.metier;
   let email: string | null = null;
   let emailSource: string | null = null;
   let siteUrl: string | null = null;
   // 30/11 (demande de Broise) : club, association, collectivité, agence… écartés sur le nom, avant toute maquette.
-  if (nEstPasIndependant(f.nom)) raison = "Pas un indépendant (club, association, collectivité, agence, école…).";
+  if (!avant.ok && avant.action === "ecarter") raison = avant.pourquoi;
   else if (f.nbAvis >= AVIS_MAX) raison = `${f.nbAvis} avis Google : déjà une clientèle installée.`;
   else if (!f.site || estReseauSocial(f.site) || !hote(f.site)) raison = "Pas de vrai site : pas d'e-mail trouvable.";
   else {
     const [analyse, eq] = await Promise.all([analyserSite(f.site), equipement(f.site)]);
-    if (metier === "Coach sportif" && estBilanCompetences(null, eq.texte)) metier = METIER_BILAN;
+    const apres = eq.repond ? verifierMetier(f.nom, metier, eq.texte) : ({ ok: true } as const);
+    if (!apres.ok && apres.action === "ranger") metier = apres.metier;
     siteUrl = analyse.url ?? f.site;
     email = analyse.email;
     emailSource = analyse.emailSource;
@@ -420,6 +429,7 @@ async function traiter(sql: Sql, campagnes: { principale: string; bilans: string
     const domaine = email?.split("@")[1] ?? "";
     if (email && h !== domaine && !h.startsWith("www.") && h.endsWith(`.${domaine}`)) { email = null; emailSource = null; }
     if (!eq.repond) raison = "Son site ne répond pas.";
+    else if (!apres.ok && apres.action === "ecarter") raison = apres.pourquoi;
     else if (!email) raison = "Pas d'e-mail trouvé sur son site.";
     else if (eq.resa) raison = "A déjà la réservation en ligne.";
   }

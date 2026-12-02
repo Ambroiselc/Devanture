@@ -2,6 +2,7 @@
 // réponses, oppositions, clients, coûts d'IA. Lancé par le workflow bilan.yml (à la main, ou quand tests/bilan.txt change).
 // Le résultat sort en « notice » GitHub (lisible par l'API) et dans le résumé du lancement. N'écrit rien dans la base.
 import { connecter } from "./lib/db.ts";
+import { verifierMetier } from "./lib/cible.ts";
 import { ajouterResume, colonneSensible } from "./lib/sortie-publique.ts";
 
 const sql = connecter();
@@ -110,6 +111,21 @@ try {
            count(p.id) filter (where p.status = 'contacte')::int contactes
     from public.campaigns ca left join public.prospects p on p.campaign_id = ca.id
     where ca.name in ('Photographes et coachs', 'Bilans de compétences') group by 1, 2`);
+  // 2/12 : ce que la vérification du métier (verifierMetier) dit des fiches de la cible déjà en base (noms jamais affichés).
+  {
+    const fiches = await sql<{ name: string; category: string; status: string }[]>`
+      select name, category, status from public.prospects
+      where category = any(${["Photographe", "Coach sportif", "Bilan de compétences"]}) and status in ('qualifie', 'demo_prete', 'contacte') and is_demo = false`;
+    const parRaison = new Map<string, number>();
+    for (const f of fiches) {
+      const v = verifierMetier(f.name, f.category);
+      if (v.ok) continue;
+      const k = `${f.category} | ${f.status} | ${v.action} | ${v.pourquoi}`;
+      parRaison.set(k, (parRaison.get(k) ?? 0) + 1);
+    }
+    t(`Métier vérifié sur ${fiches.length} fiches de la cible (métier | statut | action | raison | nombre)`,
+      [...parRaison].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [metier, statut, action, raison] = k.split(" | "); return { metier, statut, action, raison, nombre: n }; }));
+  }
   t("Prospects par statut (hors fictifs)", await sql`
     select status, count(*)::int n, count(*) filter (where email is not null)::int avec_email
     from public.prospects where is_demo = false group by 1 order by 2 desc`);

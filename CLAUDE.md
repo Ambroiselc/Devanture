@@ -374,6 +374,13 @@
   Qualiopi / CPF seulement si son site le dit) ; exemple `/demo/exemple-bilan`. Valérie, Coco (corrige le métier et la
   campagne suit), Inès, page d'appel (« rendez-vous ») adaptés. Réponse à un STOP : `agents/reponse-preparee.ts`,
   2e ligne « cible: stop » de tests/reponse-preparee.txt (dernière demande d'arrêt des 2 derniers jours).
+  Vérification du métier (2/12, demande de Broise : « que Loïc et Coco ne laissent plus passer d'erreurs comme ça ») :
+  `verifierMetier(nom, categorie, texteSite?)` (cible.ts) → ok / écarter (pas un indépendant, autre métier : sophrologue,
+  naturopathe, kiné, massage, beauté, santé… pour un coach ; yoga, imprimerie, magasin… pour un photographe, sauf si le nom
+  dit aussi le métier cherché) / ranger (bilan de compétences). Utilisée par Loïc (nom, puis texte de l'accueil du site,
+  raison courte `autre_metier`, et rattrapage des fiches en attente), par Coco (`verifierParLeCode`, avant toute relecture,
+  premiers e-mails : « ecarter » ou « maquette » avec le bon métier, la campagne suit) et à l'envoi (dernier filet). Le
+  prompt de Coco liste aussi ces autres métiers. bilan.ts compte ce qu'elle dit des fiches déjà en base.
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).

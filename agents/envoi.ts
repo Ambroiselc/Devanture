@@ -21,7 +21,7 @@
 // Test sans Internet ni clés : DEVANTURE_SIMULATION=1 sur une base locale.
 // =====================================================================
 import { parseArgs } from "node:util";
-import { CIBLE, METIERS_INDEPENDANTS, nEstPasIndependant } from "./lib/cible.ts";
+import { CIBLE, METIERS_INDEPENDANTS, verifierMetier } from "./lib/cible.ts";
 import { promises as dns } from "node:dns";
 import { connecter, fermerTachesInterrompues, type Sql } from "./lib/db.ts";
 import { http, sleep, SIMULATION } from "./lib/http.ts";
@@ -66,6 +66,8 @@ const PLAFOND_JOUR = 25;
 
 interface AEnvoyer {
   id: string;
+  /** 2/12 : métier de la fiche, pour la dernière vérification (verifierMetier). */
+  category?: string | null;
   prospect_id: string;
   subject: string;
   body: string;
@@ -441,7 +443,7 @@ async function main() {
     //    une place que personne ne peut prendre dans la limite de son plafond reste libre.
     const adressesBoites = boites.map((b) => b.adresse);
     const selection = (relances: boolean, limite: number, groupe?: "artisans" | "independants") => limite <= 0 || (relances && (!relancesPretes || !adressesBoites.length)) ? Promise.resolve([] as AEnvoyer[]) : sql<AEnvoyer[]>`
-      select e.id, e.prospect_id, e.subject, e.body, e.with_image, p.email, p.name, w.slug, w.id as website_id,
+      select e.id, e.prospect_id, e.subject, e.body, e.with_image, p.email, p.name, p.category, w.slug, w.id as website_id,
              ${relancesPretes ? sql`e.relance_de, o.provider_id as origine_message_id, o.sender as origine_canal`
                               : sql`null::uuid as relance_de, null::text as origine_message_id, null::text as origine_canal`}
       from public.emails e
@@ -510,11 +512,16 @@ async function main() {
         if (oppose) { bilan.opposes++; await sql`update public.emails set status = 'erreur' where id = ${m.id}`; continue; }
         // 30/11 : un premier e-mail à un club, une association, une collectivité, une agence… ne part pas (Loïc les
         // écarte désormais dès la recherche ; ceci rattrape ceux déjà prêts).
-        if (!m.relance_de && CIBLE === "independants" && nEstPasIndependant(m.name)) {
+        // 2/12 (demande de Broise) : dernier filet sur le métier (verifierMetier, cible.ts) : autre métier → écarté ;
+        // bilan de compétences rangé en coach → e-mail annulé, Loïc le range dans sa campagne au passage suivant.
+        const verif = !m.relance_de && CIBLE === "independants" ? verifierMetier(m.name, m.category ?? null) : ({ ok: true } as const);
+        if (!verif.ok) {
           await sql`update public.emails set status = 'annule' where id = ${m.id}`;
-          await sql`update public.prospects set status = 'ecarte', score_reason = 'Pas un indépendant (club, association, collectivité, agence, école…).'
-                    where id = ${m.prospect_id} and status in ('qualifie', 'demo_prete')`;
-          await journal(sql, taskId, "info", `${m.name} : e-mail annulé, pas un indépendant.`);
+          if (verif.action === "ecarter") {
+            await sql`update public.prospects set status = 'ecarte', score_reason = ${verif.pourquoi}
+                      where id = ${m.prospect_id} and status in ('qualifie', 'demo_prete')`;
+          }
+          await journal(sql, taskId, "info", `${m.name} : e-mail annulé, ${verif.pourquoi}`);
           continue;
         }
         if (!m.slug) throw new Error("maquette sans adresse publique (slug manquant)");
