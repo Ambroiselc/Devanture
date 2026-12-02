@@ -1,0 +1,47 @@
+// Réponse préparée (2/12, demande de Broise : relancer Rémi pour fixer l'appel) : envoie, dans le fil du SEUL prospect
+// « intéressé », la réponse écrite dans tests/reponse-preparee.txt, comme si Broise l'avait tapée dans la boîte mail
+// (sent_by = 'broise', statut « valide » → Inès l'envoie juste après, dans le même lancement, avec la citation du fil).
+// 1re ligne du fichier : « envoyer » (sinon rien) ; ensuite le texte. {salutation} = 1re ligne du dernier message que
+// nous lui avons envoyé (« Bonjour Rémi, ») : aucun nom de prospect dans le dépôt public. La signature est ajoutée ici.
+// Sans effet si la même réponse lui a déjà été préparée.
+import { readFileSync } from "node:fs";
+import { connecter } from "./lib/db.ts";
+import { estIndependant } from "./lib/cible.ts";
+import { objetReponse } from "./lib/boite.ts";
+
+const [ordre, ...reste] = readFileSync("tests/reponse-preparee.txt", "utf8").replace(/\r/g, "").split("\n");
+if (ordre.trim() !== "envoyer") {
+  console.log("Rien à envoyer (1re ligne différente de « envoyer »).");
+  process.exit(0);
+}
+const sql = connecter();
+try {
+  const cibles = await sql<{ id: string; category: string | null }[]>`
+    select id, category from public.prospects where status = 'interesse' and is_demo = false`;
+  if (cibles.length !== 1) throw new Error(`${cibles.length} prospect(s) intéressé(s) : il en faut exactement un.`);
+  const p = cibles[0];
+  const [recu] = await sql<{ id: string; thread_id: string | null; email_id: string | null; from_email: string; subject: string; category: string | null }[]>`
+    select id, thread_id, email_id, from_email, subject, category from public.mailbox_messages
+    where prospect_id = ${p.id} and direction = 'entrant' order by coalesce(received_at, created_at) desc limit 1`;
+  const [envoye] = await sql<{ body_text: string }[]>`
+    select body_text from public.mailbox_messages
+    where prospect_id = ${p.id} and direction = 'sortant' and status = 'envoye' order by coalesce(sent_at, created_at) desc limit 1`;
+  if (!recu || !envoye) throw new Error("Fil introuvable (aucun message reçu ou envoyé).");
+  const salutation = envoye.body_text.trim().split("\n")[0].trim();
+  if (!/^bonjour\b/i.test(salutation) || salutation.length > 40) throw new Error("Salutation introuvable dans le dernier message envoyé.");
+  const [r] = await sql<{ signature: string | null }[]>`select signature from public.agent_settings where agent = 'boite'`;
+  let signature = r?.signature?.trim() || "Ambroise Le Clerc\nDevanture";
+  if (estIndependant(p.category)) signature = signature.replace(/sites web pour les artisans\b/, "sites web pour les indépendants et les artisans");
+  const corps = `${reste.join("\n").trim().replace("{salutation}", salutation)}\n${signature}`;
+  const [deja] = await sql`select 1 from public.mailbox_messages where prospect_id = ${p.id} and direction = 'sortant' and body_text = ${corps}`;
+  if (deja) {
+    console.log("Cette réponse a déjà été préparée : rien de plus.");
+  } else {
+    await sql`insert into public.mailbox_messages (direction, thread_id, prospect_id, email_id, reply_to_id, to_email, subject, body_text, status, sent_by, category)
+              values ('sortant', ${recu.thread_id ?? recu.id}, ${p.id}, ${recu.email_id}, ${recu.id}, ${recu.from_email},
+                      ${objetReponse(recu.subject)}, ${corps}, 'valide', 'broise', ${recu.category})`;
+    console.log("Réponse préparée : Inès l'envoie à l'étape suivante.");
+  }
+} finally {
+  await sql.end();
+}

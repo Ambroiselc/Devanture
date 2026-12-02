@@ -19,7 +19,7 @@ on:
   # 5/11 : relancer Inès tout de suite en modifiant tests/ines.txt.
   push:
     branches: [main]
-    paths: [tests/ines.txt]
+    paths: [tests/ines.txt, tests/reponse-preparee.txt]
 
 permissions:
   contents: read
@@ -68,6 +68,11 @@ jobs:
       - name: Prévenir Broise des artisans intéressés
         continue-on-error: true
         run: node agents/interets.ts
+
+      # 2/12 : réponse écrite à l'avance dans tests/reponse-preparee.txt (voir agents/reponse-preparee.ts), envoyée par Inès juste après.
+      - name: Préparer la réponse écrite d'avance
+        if: github.event_name == 'push'
+        run: node agents/reponse-preparee.ts
 
       - name: Relever et traiter le courrier
         run: node agents/boite.ts
