@@ -103,6 +103,8 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
            or e.sent_at >= ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_FIN_RELANCE_INDEPENDANTS})) at time zone 'Europe/Paris'))
       and coalesce(e.delivery_status, 'sent') not in ('bounced', 'complained', 'adresse_invalide')
       and p.status = 'contacte' and p.email is not null and e.is_demo = ${simulation}
+      -- 2/12 : pas de relance dans une campagne en pause.
+      and not exists (select 1 from public.campaigns ca where ca.id = p.campaign_id and ca.status = 'en_pause')
       and not public.is_opposed(p.email)
       and not exists (select 1 from public.emails r where r.relance_de = e.id)
       and not exists (select 1 from public.mailbox_messages m

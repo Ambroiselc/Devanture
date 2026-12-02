@@ -463,6 +463,9 @@ async function main() {
           // 26/11 (décision de Broise) : les PREMIERS e-mails ne partent plus qu'à la nouvelle cible (photographes, coachs).
           // Les relances des artisans déjà contactés continuent.
           ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})` : sql``}
+        ${!args.email
+          // 2/12 : rien ne part d'une campagne en pause (« Bilans de compétences » tant que Broise ne l'a pas reprise).
+          ? sql`and not exists (select 1 from public.campaigns ca where ca.id = p.campaign_id and ca.status = 'en_pause')` : sql``}
         ${groupe === "independants" && relances
           // 2/12 (demande de Broise) : relance d'un photographe / coach seulement du 6e au 8e jour après son premier e-mail.
           ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})

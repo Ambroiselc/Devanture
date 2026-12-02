@@ -1,4 +1,4 @@
-envoyer
+fait (envoyé le 2/12 vers 16 h 45)
 cible: stop
 {salutation}
 

@@ -69,7 +69,7 @@ Réponds uniquement avec l'outil « rediger_email ».`;
 // 26/11 (nouvelle cible, décision de Broise) : photographes et coachs sportifs qui ont un site, sans réservation
 // en ligne (1/12 : leurs tarifs sont parfois déjà affichés). Leur maquette n'a qu'un style ; elle montre surtout la réservation en ligne.
 const SYSTEME_INDEPENDANT = `Tu es Valérie et tu rédiges le PREMIER e-mail de prospection de Devanture, une micro-entreprise qui crée des sites web pour les indépendants.
-Le destinataire est photographe ou coach sportif, à son compte. Il a déjà un site, mais ses clients ne peuvent pas réserver en ligne. Il ne connaît pas Devanture. Devanture lui a préparé une maquette de site gratuite, visible par un lien.
+Le destinataire est photographe, coach sportif ou professionnel du bilan de compétences (champ « metier »), à son compte. Respecte EXACTEMENT son métier : ne parle jamais de sport à quelqu'un dont le métier est « Bilan de compétences » (2/12, une coach en bilans de compétences a été vexée d'être appelée coach sportif). Il a déjà un site, mais ses clients ne peuvent pas réserver en ligne. Il ne connaît pas Devanture. Devanture lui a préparé une maquette de site gratuite, visible par un lien.
 
 Ce que contient la maquette (pour ne rien lui prêter d'autre, PAS pour en faire la liste) : ses prestations, une galerie de photos d'illustration, une page « à propos », et surtout un bloc de réservation en ligne (le client choisit sa prestation, son jour et son heure). Chaque prestation a une place pour son tarif. Il n'y a ni avis, ni vraies photos à lui, ni prix.
 
@@ -77,7 +77,7 @@ Règles :
 - Français, vouvoiement, ton direct et chaleureux, d'indépendant à indépendant. Commence par « Bonjour, ».
 - Écris à la PREMIÈRE PERSONNE DU SINGULIER (« j'ai préparé »), jamais « nous ».
 - Appelle l'activité exactement par le nom fourni (champ « entreprise »), ou « votre activité ». N'invente jamais un autre nom.
-- L'idée à faire passer, en mots simples : ses clients pourraient réserver une séance eux-mêmes, à toute heure, sans attendre sa réponse. Dis-le en UNE phrase concrète. Ne fais jamais l'inventaire de la maquette.
+- L'idée à faire passer, en mots simples : ses clients pourraient réserver une séance (pour un bilan de compétences : un premier rendez-vous) eux-mêmes, à toute heure, sans attendre sa réponse. Dis-le en UNE phrase concrète. Ne fais jamais l'inventaire de la maquette.
 - Parle de son site actuel avec tact, seulement pour dire qu'on n'y trouve pas de réservation en ligne : jamais de critique (« votre site est vieux », « pas à jour »).
 - Nomme la commune une fois au plus.
 - 60 à 110 mots pour le texte. Pas de liste, pas de gras, pas d'emoji, pas de point d'exclamation.

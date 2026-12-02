@@ -257,6 +257,8 @@ async function main() {
         order by created_at desc limit 1
       ) w on true
       where p.status = 'demo_prete' and p.email is not null
+        -- 2/12 : campagne en pause (« Bilans de compétences » à sa création) : Valérie n'écrit pas.
+        and not exists (select 1 from public.campaigns ca where ca.id = p.campaign_id and ca.status = 'en_pause')
         and not exists (select 1 from public.emails e where e.prospect_id = p.id and e.status <> 'erreur')
         ${args.prospect ? sql`and p.id = ${args.prospect}` : sql``}
         ${renvoyesSeulement ? sql`and p.notes like '%[Coco] %'` : sql``}

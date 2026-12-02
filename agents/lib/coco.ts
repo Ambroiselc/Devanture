@@ -25,7 +25,7 @@ import { coutEur, MODELE } from "./haiku.ts";
 import { LIEN_DEMO } from "./redaction-email.ts";
 import { phrasesTropLongues } from "./style.ts";
 import { METIERS } from "./metiers.ts";
-import { estIndependant } from "./cible.ts";
+import { campagneDuMetier, estIndependant } from "./cible.ts";
 
 /** D'où vient le problème d'un e-mail gardé (30/10) : qui doit le régler. */
 export type Cause = "email" | "maquette" | "artisan" | "autre";
@@ -164,7 +164,8 @@ Réponds uniquement avec l'outil « relire_email ».`;
 const SYSTEME_INDEPENDANT = `
 
 IMPORTANT : cet e-mail s'adresse à la NOUVELLE CIBLE de Devanture (26/11), pas à un artisan.
-- Le destinataire est photographe ou coach sportif, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
+- Le destinataire est photographe, coach sportif ou professionnel du bilan de compétences, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
+- 2/12 : vérifie que le métier colle. Si le nom ou les textes montrent un bilan de compétences, une reconversion ou un coaching professionnel alors que le métier est « Coach sportif » (ou l'inverse), garde avec cause « maquette » et metier « Bilan de compétences » (ou « Coach sportif »).
 - Il a déjà un site, sans réservation en ligne (Loïc l'a vérifié ; ses tarifs sont peut-être déjà sur son site). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
 - La maquette contient ses prestations, une galerie de photos d'illustration, une page « à propos » et un bloc de réservation en ligne (le client choisit prestation, jour et heure). « Réserver en ligne », « à toute heure », « sans attendre votre réponse » sont donc exacts.
 - Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.`;
@@ -308,7 +309,9 @@ async function regler(sql: Sql, e: ARelire, avis: string, reglement: Reglement |
 
   let quoi: Reglement | "artisan" = reglement;
   if (quoi === "maquette" && estIndependant(p?.category)) {
-    metier = p!.category; // 26/11 : un photographe ou un coach garde son métier, Sid refait seulement sa maquette
+    // 26/11 : un photographe ou un coach garde son métier, Sid refait seulement sa maquette ; 2/12 : sauf si Coco a vu
+    // qu'il relève d'un autre métier de la cible (coach sportif ↔ bilan de compétences), et la campagne suit le métier.
+    metier = metier && estIndependant(metier) && metier !== "Photographe" && p!.category !== "Photographe" ? metier : p!.category;
   } else if (quoi === "maquette") {
     const bon = metier && LIBELLES_METIERS.includes(metier) ? metier
       : p?.category && LIBELLES_METIERS.includes(p.category) ? p.category : null;
@@ -328,6 +331,11 @@ async function regler(sql: Sql, e: ARelire, avis: string, reglement: Reglement |
     if (quoi === "maquette") {
       await t`update public.prospects set notes = ${ajouterNote(`[Coco → Sid] maquette refaite en ${metier} : ${avisCourt}`)},
               status = 'qualifie', category = ${metier} where id = ${e.prospect_id}`;
+      // 2/12 : un indépendant qui change de métier change aussi de campagne (bilans de compétences à part).
+      if (estIndependant(metier)) {
+        await t`update public.prospects set campaign_id = coalesce((select id from public.campaigns where name = ${campagneDuMetier(metier)} limit 1), campaign_id)
+                where id = ${e.prospect_id}`;
+      }
       await t`update public.websites set status = 'archive' where prospect_id = ${e.prospect_id} and kind = 'demo' and status <> 'archive'`;
     } else {
       // « [Coco] » est lu par Valérie comme remarque.

@@ -111,9 +111,9 @@ const OUTIL = {
  *  vocabulaire des photographes et des coachs, et pas d'arguments d'artisans (devis, zone d'intervention, bouton d'appel). */
 const SYSTEME_INDEPENDANT = SYSTEME
   .replace("crée des sites web pour les artisans du bâtiment et du jardin (métropole lilloise, puis toute la France).",
-    "crée des sites web pour les indépendants (en ce moment les photographes et les coachs sportifs) et les artisans, partout en France, entièrement à distance.")
+    "crée des sites web pour les indépendants (en ce moment les photographes, les coachs sportifs et les professionnels du bilan de compétences) et les artisans, partout en France, entièrement à distance. Respecte le métier du prospect : jamais de sport pour un bilan de compétences.")
   .replace("Devanture a écrit à des artisans en leur montrant une maquette gratuite de leur futur site (deux styles : un sobre, un chaleureux).",
-    "Devanture a écrit à ce photographe ou à ce coach en lui montrant une maquette gratuite de son futur site, avec la réservation en ligne de ses séances.")
+    "Devanture a écrit à ce photographe, ce coach ou ce professionnel du bilan de compétences en lui montrant une maquette gratuite de son futur site, avec la réservation en ligne de ses séances ou de ses rendez-vous.")
   .replace("- Formule Essentiel : une page complète (bouton d'appel, formulaire de demande de devis, zone d'intervention, galerie de 10 photos, avis Google affichés), fiche Google créée, 1 modification par mois.",
     "- Formule Essentiel : une page complète (ses prestations, la réservation en ligne de ses séances, une galerie de 10 photos, ses avis Google affichés), fiche Google créée, 1 modification par mois.")
   .replace("- Formule Pro : tout l'Essentiel, jusqu'à 5 pages (une par prestation), galerie sans limite,",

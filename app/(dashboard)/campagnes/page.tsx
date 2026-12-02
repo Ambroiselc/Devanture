@@ -7,6 +7,7 @@ import { getData } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { campaignStatus, formatDay, formatEur, sum } from "@/lib/format";
+import { basculerCampagne } from "@/app/campagnes-actions";
 
 export const metadata: Metadata = { title: "Campagnes" };
 
@@ -69,6 +70,16 @@ export default async function CampaignsPage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Badge tone={campaignStatus[c.status].tone}>{campaignStatus[c.status].label}</Badge>
+                  {/* 2/12 : reprendre / mettre en pause (Bilans de compétences créée en pause) */}
+                  {(c.status === "en_pause" || c.status === "en_cours") && !c.is_demo && (
+                    <form action={basculerCampagne}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="hidden" name="vers" value={c.status === "en_pause" ? "en_cours" : "en_pause"} />
+                      <button className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-paper">
+                        {c.status === "en_pause" ? "Reprendre" : "Mettre en pause"}
+                      </button>
+                    </form>
+                  )}
                   {/* 26/11 (demande de Broise) : la page d'accueil de la campagne */}
                   <Link href={`/campagnes/${c.id}`} className="rounded-lg bg-shop px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">Ouvrir</Link>
                 </div>

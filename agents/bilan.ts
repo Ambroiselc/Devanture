@@ -67,7 +67,7 @@ try {
         fournisseur: f, contactes: x.n, ouverts: x.o, pourcent: `${((100 * x.o) / x.n).toFixed(0)} %`, vues: x.vues, duree_s: x.duree, relances: x.r,
       })));
     t("Photographes et coachs : résumé (métier | contactés | maquette ouverte | % | relancés | ont répondu, hors réponses automatiques | intéressés)",
-      ["Photographe", "Coach sportif"].map((m) => {
+      ["Photographe", "Coach sportif", "Bilan de compétences"].map((m) => {
         const l = lignesP.filter((x) => x.category === m);
         const o = l.filter((x) => x.ouvert).length;
         return { metier: m, contactes: l.length, ouverts: o, pourcent: l.length ? `${((100 * o) / l.length).toFixed(0)} %` : "-",
@@ -81,7 +81,7 @@ try {
            to_char(min(e.sent_at at time zone 'Europe/Paris') + interval '6 days', 'MM-DD Dy') du,
            to_char(min(e.sent_at at time zone 'Europe/Paris') + interval '8 days', 'MM-DD Dy') au
     from public.emails e join public.prospects p on p.id = e.prospect_id
-    where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif"]})
+    where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif", "Bilan de compétences"]})
     group by 1 order by 1`);
   // 2/12 : fil des prospects intéressés (dates, sens, catégorie ; jamais le contenu dans ce journal public).
   t("Intéressés : messages (prospect n° | date | sens | catégorie | statut | salutation)", await sql`
@@ -94,6 +94,17 @@ try {
     select dense_rank() over (order by p.id)::int prospect_n,
            coalesce((select string_agg(left(l, 40), ' / ') from regexp_split_to_table(coalesce(p.notes, ''), E'\\n') l where l like '[Appel%'), '-') appels
     from public.prospects p where p.status = 'interesse' and p.is_demo = false`);
+  // 2/12 : réponses de Broise aux demandes d'arrêt (seule réponse permise) et campagnes.
+  t("Réponses aux STOP, 3 derniers jours (date | statut | erreur)", await sql`
+    select to_char(coalesce(s.sent_at, s.created_at) at time zone 'Europe/Paris', 'DD/MM HH24:MI') quand, s.status statut, coalesce(left(s.error_message, 60), '-') erreur
+    from public.mailbox_messages s join public.mailbox_messages r on r.id = s.reply_to_id
+    where s.direction = 'sortant' and s.sent_by = 'broise' and r.category = 'stop' and s.created_at > now() - interval '3 days'`);
+  t("Campagnes de la cible (nom | statut | prospects | à contacter | contactés)", await sql`
+    select ca.name nom, ca.status statut, count(p.id)::int prospects,
+           count(p.id) filter (where p.status in ('qualifie', 'demo_prete'))::int a_contacter,
+           count(p.id) filter (where p.status = 'contacte')::int contactes
+    from public.campaigns ca left join public.prospects p on p.campaign_id = ca.id
+    where ca.name in ('Photographes et coachs', 'Bilans de compétences') group by 1, 2`);
   t("Prospects par statut (hors fictifs)", await sql`
     select status, count(*)::int n, count(*) filter (where email is not null)::int avec_email
     from public.prospects where is_demo = false group by 1 order by 2 desc`);

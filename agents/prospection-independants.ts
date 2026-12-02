@@ -24,7 +24,7 @@ import { connecter, sansNul, type Sql } from "./lib/db.ts";
 import { http, httpTenace, SIMULATION, USER_AGENT } from "./lib/http.ts";
 import { analyserSite, estReseauSocial, hote } from "./lib/site.ts";
 import { ajouterResume, masquer } from "./lib/sortie-publique.ts";
-import { AVIS_MAX, DEPARTEMENTS_INDEPENDANTS, METIERS_INDEPENDANTS, nEstPasIndependant, DUREE_EXPLORATION_MS, JOURS_AVANT_REVOIR, NOUVELLES_MIN, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
+import { AVIS_MAX, CAMPAGNE_BILANS, CAMPAGNE_PRINCIPALE, DEPARTEMENTS_INDEPENDANTS, estBilanCompetences, METIER_BILAN, METIERS_INDEPENDANTS, nEstPasIndependant, DUREE_EXPLORATION_MS, JOURS_AVANT_REVOIR, NOUVELLES_MIN, PLAFOND_RECHERCHES_MOIS, RECHERCHES_IDS_PAR_PASSAGE, RECHERCHES_PAR_PASSAGE, RECHERCHE_METIER, RESA, type MetierIndep } from "./lib/cible.ts";
 
 const { values: args } = parseArgs({ options: { recherches: { type: "string", default: String(RECHERCHES_PAR_PASSAGE) } } });
 
@@ -39,6 +39,8 @@ const DEPARTEMENTS = DEPARTEMENTS_INDEPENDANTS;
 const VARIANTES: Record<MetierIndep, string[]> = {
   "Photographe": ["photographe mariage", "photographe famille naissance", "photographe portrait", "photographe événementiel"],
   "Coach sportif": ["coach sportif à domicile", "professeur de yoga", "coach pilates", "coach running"],
+  // 2/12 : cible à part, cherchée seulement quand sa campagne est « en cours » (créée en pause).
+  "Bilan de compétences": ["coach professionnel", "reconversion professionnelle"],
 };
 const POPULATION_VARIANTES = 40_000;
 /** Communes d'au moins ce nombre d'habitants (les plus peuplées d'abord). */
@@ -162,11 +164,13 @@ async function lire(url: string): Promise<{ html: string; url: string } | null> 
 }
 
 /** Le site a-t-il déjà une réservation en ligne ? (accueil + 2 pages tarifs / rendez-vous). 1/12 : les tarifs ne comptent plus. */
-async function equipement(site: string): Promise<{ repond: boolean; resa: boolean }> {
+async function equipement(site: string): Promise<{ repond: boolean; resa: boolean; texte: string }> {
   const accueil = await lire(site);
-  if (!accueil) return { repond: false, resa: false };
+  if (!accueil) return { repond: false, resa: false, texte: "" };
+  // 2/12 : texte de l'accueil, pour reconnaître un coach en bilans de compétences rangé par Google en « coach sportif ».
+  const texte = accueil.html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").slice(0, 30_000);
   let resa = RESA.test(accueil.html);
-  if (resa) return { repond: true, resa };
+  if (resa) return { repond: true, resa, texte };
   const liens = new Set<string>();
   for (const m of accueil.html.matchAll(/<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     if (!/tarif|prix|rendez|rdv|r[ée]serv|booking|prestation|s[ée]ance|formule/i.test(`${m[1]} ${m[2]}`)) continue;
@@ -178,7 +182,7 @@ async function equipement(site: string): Promise<{ repond: boolean; resa: boolea
     if (!p) continue;
     resa ||= RESA.test(p.html);
   }
-  return { repond: true, resa };
+  return { repond: true, resa, texte };
 }
 
 async function recherchesDuMois(sql: Sql): Promise<number> {
@@ -220,12 +224,38 @@ async function main() {
       returning id`;
     taskId = tache.id;
 
-    const campagneId = await campagneUnique(sql);
+    const campagneId = await campagne(sql, CAMPAGNE_PRINCIPALE);
+    // 2/12 : campagne à part des bilans de compétences, créée EN PAUSE (Valérie n'écrit pas, Loïc ne la cherche pas exprès)
+    // jusqu'à ce que Broise la reprenne depuis la page Campagnes.
+    const campagneBilansId = await campagne(sql, CAMPAGNE_BILANS);
+    const [{ status: statutBilans }] = await sql<{ status: string }[]>`select status from public.campaigns where id = ${campagneBilansId}`;
+    const bilansActifs = statutBilans === "en_cours";
+    const campagnes = { principale: campagneId, bilans: campagneBilansId };
+    // 2/12 : rattrapage des « coachs sportifs » qui sont en fait en bilans de compétences (nom) : rangés dans leur campagne.
+    // Pas encore contactés → maquette à refaire par Sid (ancienne archivée, e-mail pas parti annulé). Déjà contactés →
+    // seulement rangés (leur campagne en pause empêche la relance « coach sportif »).
+    const coachs = await sql<{ id: string; name: string; status: string }[]>`
+      select id, name, status from public.prospects
+      where campaign_id = ${campagneId} and category = 'Coach sportif' and status in ('qualifie', 'demo_prete', 'contacte')`;
+    const aRanger = coachs.filter((p) => estBilanCompetences(p.name));
+    if (aRanger.length) {
+      const pasContactes = aRanger.filter((p) => p.status !== "contacte").map((p) => p.id);
+      await sql`update public.prospects set category = ${METIER_BILAN}, campaign_id = ${campagneBilansId}, updated_at = now()
+                where id = any(${aRanger.map((p) => p.id)})`;
+      if (pasContactes.length) {
+        await sql`update public.emails set status = 'annule'
+                  where prospect_id = any(${pasContactes}) and sent_at is null and status in ('brouillon', 'a_valider', 'valide')`;
+        await sql`update public.websites set status = 'archive' where prospect_id = any(${pasContactes}) and kind = 'demo' and status <> 'archive'`;
+        await sql`update public.prospects set status = 'qualifie' where id = any(${pasContactes})`;
+      }
+      await sql`update public.emails set campaign_id = ${campagneBilansId} where prospect_id = any(${aRanger.map((p) => p.id)})`;
+      console.log(`${aRanger.length} « coach(s) sportif(s) » rangé(s) en bilans de compétences.`);
+    }
     // 30/11 : rattrapage des fiches déjà retenues qui ne sont pas des indépendants (pas encore contactées) :
     // fiche « écarté » avec la raison, e-mails pas encore partis « annule ». Leur maquette n'a jamais été envoyée.
     const enAttente = await sql<{ id: string; name: string }[]>`
       select id, name from public.prospects
-      where campaign_id = ${campagneId} and status in ('qualifie', 'demo_prete')`;
+      where campaign_id = any(${[campagneId, campagneBilansId]}) and status in ('qualifie', 'demo_prete')`;
     const aRetirer = enAttente.filter((p) => nEstPasIndependant(p.name)).map((p) => p.id);
     if (aRetirer.length) {
       await sql`update public.emails set status = 'annule'
@@ -282,7 +312,7 @@ async function main() {
           const [connu] = await sql`select 1 from public.prospects where google_place_id = ${f.placeId}`;
           if (connu) { bilan.deja_connues++; continue; }
           bilan.fiches++;
-          await traiter(sql, campagneId, metier, lieu, f, bilan);
+          await traiter(sql, campagnes, metier, lieu, f, bilan);
         }
         if (!lot.suivante) break;
         token = lot.suivante;
@@ -294,7 +324,7 @@ async function main() {
     dehors: for (const dep of DEPARTEMENTS) {
       const communes = await communesDuDepartement(dep);
       for (const c of communes) {
-        for (const [metier, texte, base] of (METIERS_INDEPENDANTS as readonly MetierIndep[]).flatMap((m) => [
+        for (const [metier, texte, base] of (METIERS_INDEPENDANTS as readonly MetierIndep[]).filter((m) => m !== METIER_BILAN || bilansActifs).flatMap((m) => [
           [m, RECHERCHE_METIER[m], true] as const,
           ...(c.population >= POPULATION_VARIANTES ? VARIANTES[m].map((v) => [m, v, false] as const) : []),
         ])) {
@@ -352,19 +382,24 @@ async function main() {
   }
 }
 
-/** La campagne unique « Photographes et coachs » (créée par la migration 20261126000000, sinon ici). */
-async function campagneUnique(sql: Sql): Promise<string> {
-  const [c] = await sql<{ id: string }[]>`select id from public.campaigns where name = 'Photographes et coachs' limit 1`;
+/** Une campagne de la cible, créée si besoin (« Photographes et coachs » en cours ; « Bilans de compétences » en pause). */
+async function campagne(sql: Sql, nom: string): Promise<string> {
+  const [c] = await sql<{ id: string }[]>`select id from public.campaigns where name = ${nom} limit 1`;
   if (c) return c.id;
+  const bilans = nom === CAMPAGNE_BILANS;
   const [n] = await sql<{ id: string }[]>`
     insert into public.campaigns (name, description, status, target_category, started_at, is_demo)
-    values ('Photographes et coachs', 'Nouvelle cible depuis le 26/11 : photographes et coachs sportifs, recherche Google par lot.',
-            'en_cours', 'Photographe, Coach sportif', now(), ${SIMULATION})
+    values (${nom},
+            ${bilans ? "Cible à part depuis le 2/12 : bilans de compétences, coaching professionnel, reconversion. En pause tant que Broise ne l'a pas reprise."
+                     : "Nouvelle cible depuis le 26/11 : photographes et coachs sportifs, recherche Google par lot."},
+            ${bilans ? "en_pause" : "en_cours"}, ${bilans ? METIER_BILAN : "Photographe, Coach sportif"}, now(), ${SIMULATION})
     returning id`;
   return n.id;
 }
 
-async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, lieu: { ville: string; cp: string | null }, f: Fiche, bilan: Bilan) {
+async function traiter(sql: Sql, campagnes: { principale: string; bilans: string }, metierCherche: MetierIndep, lieu: { ville: string; cp: string | null }, f: Fiche, bilan: Bilan) {
+  // 2/12 : un professionnel du bilan de compétences n'est jamais rangé en « coach sportif » (nom, puis texte de son site).
+  let metier: MetierIndep = metierCherche !== "Photographe" && estBilanCompetences(f.nom) ? METIER_BILAN : metierCherche;
   let raison: string | null = null;
   let email: string | null = null;
   let emailSource: string | null = null;
@@ -375,6 +410,7 @@ async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, lieu: 
   else if (!f.site || estReseauSocial(f.site) || !hote(f.site)) raison = "Pas de vrai site : pas d'e-mail trouvable.";
   else {
     const [analyse, eq] = await Promise.all([analyserSite(f.site), equipement(f.site)]);
+    if (metier === "Coach sportif" && estBilanCompetences(null, eq.texte)) metier = METIER_BILAN;
     siteUrl = analyse.url ?? f.site;
     email = analyse.email;
     emailSource = analyse.emailSource;
@@ -396,7 +432,7 @@ async function traiter(sql: Sql, campagneId: string, metier: MetierIndep, lieu: 
   if (qualifie) bilan.qualifies++;
   else { bilan.ecartes++; const k = raisonCourte(raison!); bilan.raisons[k] = (bilan.raisons[k] ?? 0) + 1; }
   const ligne = {
-    campaign_id: campagneId,
+    campaign_id: metier === METIER_BILAN ? campagnes.bilans : campagnes.principale,
     name: f.nom,
     category: metier,
     address: f.adresse || null,

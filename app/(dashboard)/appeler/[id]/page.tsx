@@ -292,7 +292,7 @@ function ScriptInteresse({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
   const site = a.siteActuel?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   const essentiel = lancement ? "195 € de création au lieu de 390" : "390 € de création";
   const pro = lancement ? "345 € de création au lieu de 690" : "690 € de création";
-  const seance = a.metier === "Coach sportif" ? "séance" : "séance photo";
+  const seance = a.metier === "Coach sportif" ? "séance" : a.metier === "Bilan de compétences" ? "rendez-vous" : "séance photo"; // 2/12 : bilans de compétences
 
   return (
     <Panel title="Script d'appel — il a demandé à être appelé">

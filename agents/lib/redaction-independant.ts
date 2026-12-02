@@ -15,7 +15,7 @@ export interface InfosIndependant {
   texteSite: string | null;
 }
 
-const SYSTEME = `Tu rédiges les textes d'un site de démonstration pour un ou une indépendante (photographe ou coach sportif), en France.
+const SYSTEME = `Tu rédiges les textes d'un site de démonstration pour un ou une indépendante (photographe, coach sportif ou professionnel du bilan de compétences), en France.
 Devanture, une micro-entreprise, lui enverra cette démo pour lui proposer un nouveau site avec réservation en ligne. Ton simple, chaleureux et concret, en français. Le site parle à la PREMIÈRE PERSONNE (« je vous accompagne »), au vouvoiement pour le visiteur.
 
 Règle absolue : n'invente AUCUN fait. Pas d'année de création, d'ancienneté, de diplôme, de certification, de prix, de nombre de clients, d'avis, de récompense, de matériel, de prénom qui ne serait pas dans le nom. N'accorde aucun mot au féminin ou au masculin pour parler de la personne (« installée », « passionné ») : tourne la phrase autrement.
@@ -28,6 +28,8 @@ Appuie-toi d'abord sur le texte de son site actuel (ses vraies prestations, sa s
 - prestations : 4 prestations (celles de son site si possible). titre ≤ 28 caractères, description = 1 phrase de 50 à 110 caractères. Jamais de prix ni de durée inventée.
 - apropos : 2 phrases, 150 à 300 caractères, à la première personne, sans fait inventé.
 - zone : 5 à 7 communes, choisies UNIQUEMENT dans la liste fournie, sa commune en premier.
+
+Si le métier est « Bilan de compétences » (2/12) : la personne accompagne des adultes (salariés, demandeurs d'emploi, indépendants) dans un bilan de compétences, une reconversion, une orientation ou un coaching professionnel. Ce n'est JAMAIS du sport ni du coaching sportif : aucun mot sur l'entraînement, la forme ou les séances de sport. Parle de « rendez-vous » ou d'« entretiens », pas de « séances ». Prestations tirées de son site (par exemple entretien d'information, bilan de compétences, reconversion, coaching de carrière, accompagnement VAE). Ne cite Qualiopi, le CPF, un financement ou une durée de bilan QUE si son site le dit.
 
 ${CONSIGNES_HUMAINES}
 

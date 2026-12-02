@@ -36,6 +36,8 @@ export interface DonneesCoach {
   m: number;
   p: number;
   metierAffiche: string;
+  /** 2/12 : bilan de compétences (style « développement personnel », rendez-vous plutôt que séances). */
+  bilan?: boolean;
   jours: string[];
   creneaux: string[];
 }
@@ -65,7 +67,9 @@ export function renderCoach(d: DonneesCoach): string {
   const prestations = c.prestations.slice(0, 4);
   const motFormules = mental ? "Accompagnements" : "Formules";
   const titreFormules = mental ? "Les accompagnements" : "Les formules";
-  const introFormules = mental
+  const introFormules = d.bilan
+    ? "Un accompagnement adapté à votre parcours et à votre projet."
+    : mental
     ? "Un suivi adapté à votre situation et à vos objectifs."
     : "Des séances adaptées à votre niveau et à votre objectif, au rythme qui vous convient.";
   const verbe = "Réserver un créneau";
@@ -90,7 +94,7 @@ export function renderCoach(d: DonneesCoach): string {
   const resa = `<section id="reserver" class="band resa">
   <div class="resa-txt">
     ${m === 3 ? `<p class="lab">Réservation</p>` : m === 0 || m === 2 ? `<p class="sur">Réservation en ligne</p>` : ""}
-    <h2>Réservez votre séance en ligne</h2>
+    <h2>${d.bilan ? "Réservez votre premier rendez-vous en ligne" : "Réservez votre séance en ligne"}</h2>
     <p>Vos clients choisissent leur créneau en deux clics, même à 23 h, et reçoivent un rappel la veille.</p>
     <ol class="etapes"><li>Choisir ${mental ? "l'accompagnement" : "la formule"}</li><li>Choisir le créneau</li><li>Confirmer, c'est réservé</li></ol>
   </div>
@@ -193,7 +197,7 @@ export function renderCoach(d: DonneesCoach): string {
     const trio = [
       ["Votre objectif", e(c.intro)],
       ["Où", e(c.zone.length ? c.zone.join(", ") : c.commune)],
-      ["Réservation", "En ligne, 24 h/24, avec un rappel la veille de la séance."],
+      ["Réservation", `En ligne, 24 h/24, avec un rappel la veille ${d.bilan ? "du rendez-vous" : "de la séance"}.`],
     ];
     corps = `<section class="hero">
   <div class="gauche">

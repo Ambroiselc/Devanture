@@ -11,8 +11,13 @@
 
 export const CIBLE: "artisans" | "independants" = "independants";
 
-/** Métiers de la nouvelle cible (valeur de prospects.category). */
-export const METIERS_INDEPENDANTS = ["Photographe", "Coach sportif"] as const;
+/**
+ * Métiers de la nouvelle cible (valeur de prospects.category).
+ * 2/12 (demande de Broise, après le STOP d'une coach en bilans de compétences contactée comme « coach sportif ») :
+ * « Bilan de compétences » = cible À PART (campagne CAMPAGNE_BILANS, créée en pause) : maquette dans le style des coachs
+ * en développement personnel, textes sur le bilan de compétences. Plus jamais rangé en « Coach sportif ».
+ */
+export const METIERS_INDEPENDANTS = ["Photographe", "Coach sportif", "Bilan de compétences"] as const;
 export type MetierIndep = (typeof METIERS_INDEPENDANTS)[number];
 
 export const estIndependant = (categorie: string | null | undefined): categorie is MetierIndep =>
@@ -22,7 +27,29 @@ export const estIndependant = (categorie: string | null | undefined): categorie 
 export const RECHERCHE_METIER: Record<MetierIndep, string> = {
   "Photographe": "photographe",
   "Coach sportif": "coach sportif",
+  "Bilan de compétences": "bilan de compétences",
 };
+
+/** Campagnes (2/12) : photographes et coachs ensemble ; bilans de compétences à part, pour ne pas refaire l'erreur. */
+export const CAMPAGNE_PRINCIPALE = "Photographes et coachs";
+export const CAMPAGNE_BILANS = "Bilans de compétences";
+export const METIER_BILAN = "Bilan de compétences" satisfies MetierIndep;
+export const campagneDuMetier = (m: string | null | undefined) => (m === METIER_BILAN ? CAMPAGNE_BILANS : CAMPAGNE_PRINCIPALE);
+
+/**
+ * Reconnaît un professionnel du bilan de compétences / coaching professionnel : sur le NOM (pluriel et majuscules
+ * compris : « Bilans de Compétences » passait à travers le 2/12), ou sur le texte de son site quand il en parle
+ * plusieurs fois et ne parle presque pas de sport.
+ */
+const BILAN_NOM = /bilans?\s+de\s+comp[ée]tences?|\bbilan\s+pro|coach(?:ing)?\s+(?:professionnel|de\s+carri[eè]re|carri[eè]re|emploi)|reconversion\s+pro|outplacement|orientation\s+professionnelle|accompagnement\s+(?:de\s+|à\s+la\s+)?reconversion/i;
+export function estBilanCompetences(nom: string | null | undefined, texteSite?: string | null): boolean {
+  if (nom && BILAN_NOM.test(nom)) return true;
+  if (!texteSite) return false;
+  const t = texteSite.toLowerCase();
+  const bilan = (t.match(/bilans?\s+de\s+comp[ée]tences?|reconversion\s+professionnelle|outplacement|orientation\s+professionnelle|qualiopi/g) ?? []).length;
+  const sport = (t.match(/musculation|fitness|cardio|remise en forme|perte de poids|running|crossfit|renforcement musculaire|s[ée]ance de sport/g) ?? []).length;
+  return bilan >= 3 && sport <= 1;
+}
 
 /** Règle de sélection (validée par Broise le 26/11 ; 1/12 : 50 avis au lieu de 30, tarifs affichés acceptés). */
 export const AVIS_MAX = 50;
@@ -40,7 +67,8 @@ export const PAS_INDEPENDANT = new RegExp([
   "\\bcomit[ée]\\b", "\\bligue\\b", "union sportive", "\\bstade\\b", "\\bgymnase\\b", "centre sportif", "complexe sportif", "salle de sport", "basic.?fit", "fitness park",
   "keep cool", "orange bleue", "neoness", "\\bagence\\b", "\\bagency\\b", "communication", "marketing", "\\blyc[ée]e\\b",
   "\\bcoll[èe]ge\\b", "[ée]cole", "universit", "\\biut\\b", "\\bcci\\b", "chambre d[e']", "\\bsyndicat\\b", "\\behpad\\b",
-  "h[ôo]pital", "clinique", "bilan de comp[ée]tences", "\\bvae\\b", "orientation scolaire",
+  // 2/12 : « bilan de compétences » n'est plus écarté ici : c'est une cible à part (estBilanCompetences, vu AVANT ce filtre).
+  "h[ôo]pital", "clinique", "orientation scolaire",
 ].join("|"), "i");
 
 /** Sigles d'associations sportives en capitales (ASLTT, A.S. Lille…) : sensible à la casse. */
