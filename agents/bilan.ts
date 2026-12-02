@@ -123,8 +123,8 @@ try {
       const k = `${f.category} | ${f.status} | ${v.action} | ${v.pourquoi}`;
       parRaison.set(k, (parRaison.get(k) ?? 0) + 1);
     }
-    t(`Métier vérifié sur ${fiches.length} fiches de la cible (métier | statut | action | raison | nombre)`,
-      [...parRaison].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [metier, statut, action, raison] = k.split(" | "); return { metier, statut, action, raison, nombre: n }; }));
+    t(`Métier vérifié sur ${fiches.length} fiches de la cible (métier | statut | action | motif | nombre)`,
+      [...parRaison].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [metier, statut, action, raison] = k.split(" | "); return { metier, statut, action, motif: raison, nombre: n }; }));
   }
   t("Prospects par statut (hors fictifs)", await sql`
     select status, count(*)::int n, count(*) filter (where email is not null)::int avec_email
