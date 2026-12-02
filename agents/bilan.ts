@@ -84,9 +84,10 @@ try {
     where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif"]})
     group by 1 order by 1`);
   // 2/12 : fil des prospects intéressés (dates, sens, catégorie ; jamais le contenu dans ce journal public).
-  t("Intéressés : messages (prospect n° | date | sens | catégorie | statut)", await sql`
+  t("Intéressés : messages (prospect n° | date | sens | catégorie | statut | salutation)", await sql`
     select dense_rank() over (order by p.id)::int prospect_n, to_char(coalesce(m.received_at, m.created_at) at time zone 'Europe/Paris', 'DD/MM HH24:MI') quand,
-           m.direction sens, coalesce(m.category, '-') categorie, m.status statut
+           m.direction sens, coalesce(m.category, '-') categorie, m.status statut,
+           case when m.direction = 'sortant' then (case when m.body_text ~* '^\s*bonjour\s*,' then 'Bonjour,' else 'Bonjour + prénom' end) else '' end salutation
     from public.prospects p join public.mailbox_messages m on m.prospect_id = p.id
     where p.status = 'interesse' and p.is_demo = false order by p.id, coalesce(m.received_at, m.created_at)`);
   t("Intéressés : notes d'appel (prospect n° | lignes [Appel …])", await sql`
