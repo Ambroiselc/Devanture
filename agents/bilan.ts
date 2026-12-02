@@ -74,6 +74,15 @@ try {
           relances: l.filter((x) => x.relance).length, repondu: l.filter((x) => x.repondu).length, interesses: l.filter((x) => x.interesse).length };
       }));
   }
+  // 2/12 (demande de Broise) : relances des photographes et coachs du 6e au 8e jour, 25 par jour au plus, plus anciens d'abord.
+  t("Indépendants : premiers e-mails par jour (jour d'envoi | premiers | encore relançables | relance possible du | au)", await sql`
+    select to_char(e.sent_at at time zone 'Europe/Paris', 'YYYY-MM-DD Dy') jour, count(*)::int premiers,
+           count(*) filter (where p.status = 'contacte' and not exists (select 1 from public.emails r where r.relance_de = e.id and r.sent_at is not null))::int relancables,
+           to_char(min(e.sent_at at time zone 'Europe/Paris') + interval '6 days', 'MM-DD Dy') du,
+           to_char(min(e.sent_at at time zone 'Europe/Paris') + interval '8 days', 'MM-DD Dy') au
+    from public.emails e join public.prospects p on p.id = e.prospect_id
+    where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif"]})
+    group by 1 order by 1`);
   t("Prospects par statut (hors fictifs)", await sql`
     select status, count(*)::int n, count(*) filter (where email is not null)::int avec_email
     from public.prospects where is_demo = false group by 1 order by 2 desc`);

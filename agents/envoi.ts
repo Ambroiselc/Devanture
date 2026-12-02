@@ -28,7 +28,7 @@ import { http, sleep, SIMULATION } from "./lib/http.ts";
 import { LIEN_DEMO, remplacerSignature } from "./lib/redaction-email.ts";
 import { adresseReponse } from "./lib/boite.ts";
 import { versHtml } from "./lib/email-html.ts";
-import { preparerRelances } from "./lib/relance.ts";
+import { JOURS_FIN_RELANCE_INDEPENDANTS, preparerRelances } from "./lib/relance.ts";
 import { relire as relireCoco, type BilanRelecture, renvois } from "./lib/coco.ts";
 import { quotaResend, rythmeBoite, rythmeDuJour, vagueDuMoment, VAGUES_PAR_JOUR, DEBUT_VAGUES, type Rythme, type Sante } from "./lib/rythme-envoi.ts";
 import { envoyerDepuis, expediteurPour, fermerTransports, lireBoites, releverBoites, type Boite } from "./lib/boites-envoi.ts";
@@ -463,9 +463,14 @@ async function main() {
           // 26/11 (décision de Broise) : les PREMIERS e-mails ne partent plus qu'à la nouvelle cible (photographes, coachs).
           // Les relances des artisans déjà contactés continuent.
           ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})` : sql``}
-        ${groupe === "independants" ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})`
+        ${groupe === "independants" && relances
+          // 2/12 (demande de Broise) : relance d'un photographe / coach seulement du 6e au 8e jour après son premier e-mail.
+          ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})
+                and o.sent_at >= ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_FIN_RELANCE_INDEPENDANTS})) at time zone 'Europe/Paris')`
+          : groupe === "independants" ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})`
           : groupe === "artisans" ? sql`and not (coalesce(p.category, '') = any(${[...METIERS_INDEPENDANTS]}))` : sql``}
-      order by ${relances ? sql`coalesce(w.vues, 0) > 0 desc, o.sent_at,` : sql``} p.score desc nulls last, e.updated_at, e.created_at
+      order by ${relances && groupe === "independants" ? sql`o.sent_at,` // 2/12 : photographes et coachs, premier arrivé premier relancé
+        : relances ? sql`coalesce(w.vues, 0) > 0 desc, o.sent_at,` : sql``} p.score desc nulls last, e.updated_at, e.created_at
       limit ${limite}`;
     // 30/11 (demande de Broise : « étaler un peu plus ») : au plus PLAFOND_JOUR par jour pour chaque groupe — relances
     // des photographes et coachs, relances des artisans, premiers e-mails —, et un quart de ce plafond par vague (sauf le

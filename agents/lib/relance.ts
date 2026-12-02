@@ -7,8 +7,13 @@ import { assemblerEmail, LIEN_DEMO } from "./redaction-email.ts";
 import { METIERS_INDEPENDANTS } from "./cible.ts";
 
 export const JOURS_AVANT_RELANCE = 6;
-/** 30/11 (demande de Broise) : les photographes et coachs sont relancés 7 jours après le premier e-mail (artisans : 6). */
-export const JOURS_AVANT_RELANCE_INDEPENDANTS = 7;
+/**
+ * Photographes et coachs (2/12, demande de Broise, après 50 premiers e-mails le vendredi 27/11 et 25 relances au plus
+ * par jour) : relance possible du 6e au 8e jour après le premier e-mail (jours calendaires, heure de Paris), les plus
+ * anciens d'abord (premier arrivé, premier relancé). Passé le 8e jour sans place, plus de relance (statut « annule »).
+ */
+export const JOURS_AVANT_RELANCE_INDEPENDANTS = 6;
+export const JOURS_FIN_RELANCE_INDEPENDANTS = 8;
 /** Au-delà, trop tard pour relancer : l'artisan a oublié le premier e-mail. */
 export const JOURS_MAX_RELANCE = 30;
 
@@ -78,6 +83,12 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
             where r.relance_de = o.id and coalesce(o.sender, 'resend') = 'resend'
               and r.status in ('brouillon', 'a_valider', 'valide') and r.sent_at is null
               and r.subject ~* '^re\\s*:'`;
+  // 2/12 : une relance de photographe / coach préparée mais pas partie avant la fin de son 8e jour n'est plus envoyée.
+  await sql`update public.emails r set status = 'annule', updated_at = now()
+            from public.emails o, public.prospects p
+            where r.relance_de = o.id and p.id = r.prospect_id and p.category = any(${[...METIERS_INDEPENDANTS]})
+              and r.sent_at is null and r.status in ('brouillon', 'a_valider', 'valide')
+              and o.sent_at < ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_FIN_RELANCE_INDEPENDANTS})) at time zone 'Europe/Paris')`;
   const dues = await sql<ARelancer[]>`
     select e.id, e.prospect_id, e.campaign_id, e.website_id, e.subject, e.sender, p.name, p.email, p.email_source
     from public.emails e
@@ -87,6 +98,9 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
       -- du lundi suivant (avant, la vague de 9 h 30 ne trouvait rien : il manquait quelques heures pour faire 6 × 24 h).
       and e.sent_at < ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => case when p.category = any(${[...METIERS_INDEPENDANTS]}) then ${JOURS_AVANT_RELANCE_INDEPENDANTS - 1}::int else ${JOURS_AVANT_RELANCE - 1}::int end)) at time zone 'Europe/Paris')
       and e.sent_at > now() - make_interval(days => ${JOURS_MAX_RELANCE})
+      -- 2/12 : photographes et coachs, seulement jusqu'au 8e jour (premier e-mail envoyé il y a 6, 7 ou 8 jours).
+      and (not (coalesce(p.category, '') = any(${[...METIERS_INDEPENDANTS]}))
+           or e.sent_at >= ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_FIN_RELANCE_INDEPENDANTS})) at time zone 'Europe/Paris'))
       and coalesce(e.delivery_status, 'sent') not in ('bounced', 'complained', 'adresse_invalide')
       and p.status = 'contacte' and p.email is not null and e.is_demo = ${simulation}
       and not public.is_opposed(p.email)
@@ -96,7 +110,7 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
                         and coalesce(m.category, '') not in ('automatique', 'spam', 'chauffe'))
       -- 13/11 : pas de relance automatique à un artisan qui a cliqué « Ce site m'intéresse » (Broise le recontacte).
       and not exists (select 1 from public.maquette_interets i where i.prospect_id = p.id)
-    order by e.sent_at limit 100`;
+    order by e.sent_at limit 200`;
   let n = 0;
   for (const e of dues) {
     const parResend = !e.sender || e.sender === "resend";
