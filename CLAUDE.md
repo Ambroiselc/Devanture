@@ -359,28 +359,21 @@
   Literata, Spectral, Petrona, Archivo, Familjen Grotesk, Schibsted Grotesk, Albert Sans, Public Sans, Onest (ne pas
   reprendre Inter, Space Grotesk, Instrument Serif, Geist, Syne, Fraunces). Plus de « // » ni de police « code » (coach
   « Méthode »), plus de barre de progression en dégradé ni d'en-tête en verre dépoli (moderne.ts). Relance : « Je me permets de revenir vers vous… » gardé (choix de Broise, 1/12).
-- Cible à part « Bilan de compétences » (2/12, demande de Broise après le STOP vexé d'une coach en bilans de compétences
-  contactée comme « coach sportif » : le filtre ne voyait pas le pluriel « Bilans de Compétences »). cible.ts :
-  `METIERS_INDEPENDANTS` + « Bilan de compétences », `estBilanCompetences(nom, texteSite)` (nom, pluriel compris, ou ≥ 3
-  mentions bilan / reconversion / Qualiopi sur l'accueil du site et presque pas de sport), retiré de `PAS_INDEPENDANT` (avec
-  « vae »). Campagne `CAMPAGNE_BILANS` « Bilans de compétences », créée EN PAUSE par Loïc (`campagne()`), `campagneDuMetier`.
-  Loïc : un coach reconnu bilan est rangé dans cette campagne (catégorie « Bilan de compétences ») ; rattrapage à chaque
-  passage des « Coach sportif » au nom de bilan (pas contactés : maquette archivée, e-mail annulé, Sid refait ; contactés :
-  seulement rangés) ; recherches « bilan de compétences » (+ variantes coach professionnel / reconversion professionnelle)
-  SEULEMENT si la campagne est « en cours ». Campagne en pause = Valérie n'écrit pas (emails.ts), rien ne part (envoi.ts),
-  pas de relance (relance.ts). Bouton « Reprendre / Mettre en pause » sur /campagnes (`app/campagnes-actions.ts`).
-  Sid : spécialité « mental » (style des coachs en développement personnel), `metierAffiche` « Bilan de compétences »,
-  `bilan` dans DonneesCoach (rendez-vous au lieu de séance), consignes dans redaction-independant.ts (jamais de sport,
-  Qualiopi / CPF seulement si son site le dit) ; exemple `/demo/exemple-bilan`. Valérie, Coco (corrige le métier et la
-  campagne suit), Inès, page d'appel (« rendez-vous ») adaptés. Réponse à un STOP : `agents/reponse-preparee.ts`,
-  2e ligne « cible: stop » de tests/reponse-preparee.txt (dernière demande d'arrêt des 2 derniers jours).
+- Bilans de compétences EXCLUS (2/12, décision de Broise après le STOP vexé d'une coach en bilans de compétences contactée
+  comme « coach sportif » : le filtre ne voyait pas le pluriel « Bilans de Compétences » ; une cible à part a été essayée puis
+  retirée le même jour : « ce ne sont pas des indépendants »). `estBilanCompetences(nom, texteSite)` (cible.ts : nom, pluriel
+  compris, ou ≥ 3 mentions bilan / reconversion / Qualiopi sur l'accueil du site et presque pas de sport) = pas la cible,
+  comme `nEstPasIndependant` (qui l'appelle). Campagnes : bouton générique « Reprendre / Mettre en pause » sur /campagnes
+  (`app/campagnes-actions.ts`) ; campagne en pause = Valérie n'écrit pas (emails.ts), rien ne part (envoi.ts), pas de relance
+  (relance.ts). Réponse à un STOP : `agents/reponse-preparee.ts`, 2e ligne « cible: stop » de tests/reponse-preparee.txt
+  (dernière demande d'arrêt des 2 derniers jours).
   Vérification du métier (2/12, demande de Broise : « que Loïc et Coco ne laissent plus passer d'erreurs comme ça ») :
-  `verifierMetier(nom, categorie, texteSite?)` (cible.ts) → ok / écarter (pas un indépendant, autre métier : sophrologue,
-  naturopathe, kiné, massage, beauté, santé… pour un coach ; yoga, imprimerie, magasin… pour un photographe, sauf si le nom
-  dit aussi le métier cherché) / ranger (bilan de compétences). Utilisée par Loïc (nom, puis texte de l'accueil du site,
-  raison courte `autre_metier`, et rattrapage des fiches en attente), par Coco (`verifierParLeCode`, avant toute relecture,
-  premiers e-mails : « ecarter » ou « maquette » avec le bon métier, la campagne suit) et à l'envoi (dernier filet). Le
-  prompt de Coco liste aussi ces autres métiers. bilan.ts compte ce qu'elle dit des fiches déjà en base.
+  `verifierMetier(nom, categorie, texteSite?)` (cible.ts) → ok / écarter (bilan de compétences, pas un indépendant, autre
+  métier : sophrologue, naturopathe, kiné, massage, beauté, santé… pour un coach ; yoga, imprimerie, magasin… pour un
+  photographe, sauf si le nom dit aussi le métier cherché). Utilisée par Loïc (nom, puis texte de l'accueil du site, raison
+  courte `autre_metier`, et rattrapage des fiches en attente), par Coco (`verifierParLeCode`, avant toute relecture : premier
+  e-mail → artisan écarté, relance → annulée) et à l'envoi (dernier filet, relances des photographes et coachs comprises).
+  Le prompt de Coco liste aussi ces autres métiers. bilan.ts compte ce qu'elle dit des fiches déjà en base.
 - Cadrage des photos d'illustration (27/11, demande de Broise) : `agents/lib/cadrage.ts` (`CADRAGE` : identifiant Unsplash → point à garder
   visible en %) ; `avecCadrage` ajoute une feuille de style (img[src*=…] / [style*=…], !important) à TOUTES les maquettes (renderIndependant,
   renderArtisanPro, renderArtisanChaleureux). Planche de vérification : `/demo/planche` (photo entière + recadrages large, 4:5, carré).

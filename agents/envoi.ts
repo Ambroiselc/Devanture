@@ -512,15 +512,14 @@ async function main() {
         if (oppose) { bilan.opposes++; await sql`update public.emails set status = 'erreur' where id = ${m.id}`; continue; }
         // 30/11 : un premier e-mail à un club, une association, une collectivité, une agence… ne part pas (Loïc les
         // écarte désormais dès la recherche ; ceci rattrape ceux déjà prêts).
-        // 2/12 (demande de Broise) : dernier filet sur le métier (verifierMetier, cible.ts) : autre métier → écarté ;
-        // bilan de compétences rangé en coach → e-mail annulé, Loïc le range dans sa campagne au passage suivant.
-        const verif = !m.relance_de && CIBLE === "independants" ? verifierMetier(m.name, m.category ?? null) : ({ ok: true } as const);
+        // 2/12 (demande de Broise) : dernier filet sur le métier (verifierMetier, cible.ts) : pas un indépendant, bilan de
+        // compétences, autre métier → e-mail annulé (relance comprise), fiche écartée si elle n'a pas encore été contactée.
+        const verif = CIBLE === "independants" && (!m.relance_de || METIERS_INDEPENDANTS.includes(m.category as never))
+          ? verifierMetier(m.name, m.category ?? null) : ({ ok: true } as const);
         if (!verif.ok) {
           await sql`update public.emails set status = 'annule' where id = ${m.id}`;
-          if (verif.action === "ecarter") {
-            await sql`update public.prospects set status = 'ecarte', score_reason = ${verif.pourquoi}
-                      where id = ${m.prospect_id} and status in ('qualifie', 'demo_prete')`;
-          }
+          await sql`update public.prospects set status = 'ecarte', score_reason = ${verif.pourquoi}
+                    where id = ${m.prospect_id} and status in ('qualifie', 'demo_prete')`;
           await journal(sql, taskId, "info", `${m.name} : e-mail annulé, ${verif.pourquoi}`);
           continue;
         }

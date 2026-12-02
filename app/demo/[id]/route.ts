@@ -100,9 +100,8 @@ ${[10, 20, 30, 40, 50, 60, 70, 80, 90].map((p) => `<span style="position:absolut
   // 26/11 (nouvelle cible) : exemples du modèle « indépendant ».
   // 27/11 après-midi : ?v= = palette (photographe, ex. « 2 ») ou couleurs + mise en page (coach, ex. « 13 ») ; ?spe=… pour les photos.
   // Barre noire : spécialités, mises en page des coachs, palettes, et « Autre variante » (tirage loin de celle affichée).
-  if (id === "exemple-photographe" || id === "exemple-coach" || id === "exemple-bilan") {
-    // 2/12 : exemple-bilan = cible « Bilan de compétences » (mise en page des coachs, style développement personnel).
-    const ex = EXEMPLES_INDEPENDANT[id === "exemple-coach" ? "coach" : id === "exemple-bilan" ? "bilan" : "photographe"];
+  if (id === "exemple-photographe" || id === "exemple-coach") {
+    const ex = EXEMPLES_INDEPENDANT[id === "exemple-coach" ? "coach" : "photographe"];
     const q = new URL(req.url).searchParams;
     const habillage = lireCodeHabillageIndep(ex.metier, q.get("v")) ?? habillageDe(ex);
     const specs = SPECIALITES[ex.metier];
@@ -123,7 +122,7 @@ ${[10, 20, 30, 40, 50, 60, 70, 80, 90].map((p) => `<span style="position:absolut
       + mises + palettes
       + bouton(choisirHabillage(ex.metier, [habillage]), spe, "Autre variante →")
       + `<a href="/demo/${id}?v=${code(habillage)}&spe=${spe}${site ? "" : "&site=1"}" style="color:#FFD866">${site ? "← Maquette" : "Voir en site définitif →"}</a>` + `</div>`;
-    const contenu = spe === "mental" && ex.metier === "Coach sportif" ? EXEMPLE_COACH_MENTAL : ex;
+    const contenu = spe === "mental" ? EXEMPLE_COACH_MENTAL : ex;
     const base = { ...contenu, habillage, specialite: spe };
     return pageBrute(renderIndependant(site ? exempleSite(base, spe, q) : base).replaceAll("{{R}}", "").replace(/<body[^>]*>/, (b) => `${b}\n${barre}`));
   }

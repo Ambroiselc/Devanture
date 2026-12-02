@@ -68,7 +68,7 @@ try {
         fournisseur: f, contactes: x.n, ouverts: x.o, pourcent: `${((100 * x.o) / x.n).toFixed(0)} %`, vues: x.vues, duree_s: x.duree, relances: x.r,
       })));
     t("Photographes et coachs : résumé (métier | contactés | maquette ouverte | % | relancés | ont répondu, hors réponses automatiques | intéressés)",
-      ["Photographe", "Coach sportif", "Bilan de compétences"].map((m) => {
+      ["Photographe", "Coach sportif"].map((m) => {
         const l = lignesP.filter((x) => x.category === m);
         const o = l.filter((x) => x.ouvert).length;
         return { metier: m, contactes: l.length, ouverts: o, pourcent: l.length ? `${((100 * o) / l.length).toFixed(0)} %` : "-",
@@ -82,7 +82,7 @@ try {
            to_char(min(e.sent_at at time zone 'Europe/Paris') + interval '6 days', 'MM-DD Dy') du,
            to_char(min(e.sent_at at time zone 'Europe/Paris') + interval '8 days', 'MM-DD Dy') au
     from public.emails e join public.prospects p on p.id = e.prospect_id
-    where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif", "Bilan de compétences"]})
+    where e.relance_de is null and e.sent_at is not null and e.is_demo = false and p.category = any(${["Photographe", "Coach sportif"]})
     group by 1 order by 1`);
   // 2/12 : fil des prospects intéressés (dates, sens, catégorie ; jamais le contenu dans ce journal public).
   t("Intéressés : messages (prospect n° | date | sens | catégorie | statut | salutation)", await sql`
@@ -115,7 +115,7 @@ try {
   {
     const fiches = await sql<{ name: string; category: string; status: string }[]>`
       select name, category, status from public.prospects
-      where category = any(${["Photographe", "Coach sportif", "Bilan de compétences"]}) and status in ('qualifie', 'demo_prete', 'contacte') and is_demo = false`;
+      where category = any(${["Photographe", "Coach sportif"]}) and status in ('qualifie', 'demo_prete', 'contacte') and is_demo = false`;
     const parRaison = new Map<string, number>();
     for (const f of fiches) {
       const v = verifierMetier(f.name, f.category);

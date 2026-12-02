@@ -13,8 +13,7 @@ import { devinerGenre, type Genre } from "./genre.ts";
 import { humaniserContenu } from "./humain.ts";
 import { avecVisionneuse } from "./visionneuse.ts";
 
-// 2/12 : « Bilan de compétences » (cible à part) : mise en page des coachs, photos et ton « développement personnel ».
-export type MetierIndependant = "Photographe" | "Coach sportif" | "Bilan de compétences";
+export type MetierIndependant = "Photographe" | "Coach sportif";
 
 export interface ContenuIndependant {
   modele: "independant";
@@ -45,7 +44,6 @@ export type Specialite = "fitness" | "running" | "yoga" | "mental" | "mariage" |
 export const SPECIALITES: Record<MetierIndependant, Specialite[]> = {
   "Photographe": ["mariage", "famille", "portrait"],
   "Coach sportif": ["fitness", "running", "yoga", "mental"],
-  "Bilan de compétences": ["mental"],
 };
 
 /** Variante d'une maquette (27/11 après-midi, demandes de Broise) : p = palette / couleurs (0-3) et m = mise en page (0-3),
@@ -88,7 +86,6 @@ export function choisirHabillage(metier: MetierIndependant, voisins: HabillageIn
 
 /** Devine la spécialité d'après le nom, les textes de la maquette et de son site (sans IA). */
 export function detecterSpecialite(metier: MetierIndependant, texte: string): Specialite {
-  if (metier === "Bilan de compétences") return "mental";
   const t = texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const compte = (re: RegExp) => (t.match(re) ?? []).length;
   const scores: [Specialite, number][] = metier === "Photographe"
@@ -218,7 +215,7 @@ function renderIndependantSansCadrage(c: ContenuIndependant): string {
   const spe = c.specialite && SPECIALITES[c.metier].includes(c.specialite) ? c.specialite : photographe ? "mariage" : "fitness";
   // 27/11 (demande de Broise) : photo « À propos » du même genre que l'indépendant (genre.ts), ou par défaut femme pour les
   // photographes et le yoga, homme pour les coachs. Elle va en dernier (= case « À propos ») et sort de la galerie.
-  const genre = devinerGenre(c.nom, c.email, [c.apropos, c.intro, c.accroche]) ?? (c.metier === "Photographe" || spe === "yoga" || c.metier === "Bilan de compétences" ? "f" : "m");
+  const genre = devinerGenre(c.nom, c.email, [c.apropos, c.intro, c.accroche]) ?? (c.metier === "Photographe" || spe === "yoga" ? "f" : "m");
   // Site définitif (27/11) : repères des photos du client à la place des photos d'illustration (site-independant.ts).
   const ph = c.reel ? jetonsReels(c.reel) : avecPortrait(PHOTOS_INDEPENDANTS[spe], portraitPour(c.metier, spe, genre, c.nom));
   // Photos en hauteur de secours pour les cases larges (deux côte à côte) : jamais celle d'« À propos ».
@@ -231,8 +228,7 @@ function renderIndependantSansCadrage(c: ContenuIndependant): string {
     return renderCoach({
       c, spe, ph, m: hab.m ?? 0, p: hab.p,
       // « Coach sportif » serait faux pour un coach mental.
-      metierAffiche: c.metier === "Bilan de compétences" ? "Bilan de compétences" : spe === "mental" ? "Coach" : c.metier,
-      bilan: c.metier === "Bilan de compétences",
+      metierAffiche: spe === "mental" ? "Coach" : c.metier,
       jours, creneaux: calme ? ["09:00", "11:00", "14:30", "18:00"] : ["07:30", "12:15", "18:00", "19:15"],
     });
   }
@@ -401,27 +397,8 @@ export const EXEMPLE_COACH_MENTAL: ContenuIndependant = {
   email: null,
 };
 
-/** Exemples fictifs pour le tableau de bord (/demo/exemple-photographe, /demo/exemple-coach, /demo/exemple-bilan). */
-export const EXEMPLES_INDEPENDANT: Record<"photographe" | "coach" | "bilan", ContenuIndependant> = {
-  // 2/12 : exemple fictif de la cible « Bilan de compétences » (à valider par Broise avant de reprendre la campagne).
-  bilan: {
-    modele: "independant",
-    nom: "Sophie Lemaire Bilans",
-    metier: "Bilan de compétences",
-    commune: "Lens",
-    accroche: "Bilan de compétences et reconversion à Lens",
-    intro: "J'accompagne les salariés et les indépendants qui veulent faire le point sur leur parcours et construire leur prochain projet.",
-    prestations: [
-      { titre: "Entretien d'information", description: "Un premier rendez-vous pour parler de votre situation et voir si le bilan est fait pour vous." },
-      { titre: "Bilan de compétences", description: "Faire le point sur vos compétences, vos envies et les métiers qui vous correspondent." },
-      { titre: "Projet de reconversion", description: "Tester votre idée, rencontrer des professionnels et bâtir un plan d'action réaliste." },
-      { titre: "Suivi après le bilan", description: "Un rendez-vous quelques mois plus tard pour faire le point sur la mise en œuvre." },
-    ],
-    apropos: "Je vous reçois à Lens ou à distance, dans un cadre confidentiel. On avance à votre rythme, avec des entretiens et des exercices concrets entre deux rendez-vous.",
-    zone: ["Lens", "Liévin", "Hénin-Beaumont", "Avion", "Loos-en-Gohelle", "Béthune"],
-    telephone: null,
-    email: null,
-  },
+/** Exemples fictifs pour le tableau de bord (/demo/exemple-photographe, /demo/exemple-coach). */
+export const EXEMPLES_INDEPENDANT: Record<"photographe" | "coach", ContenuIndependant> = {
   photographe: {
     modele: "independant",
     nom: "Camille Verhaeghe Photographie",

@@ -11,13 +11,8 @@
 
 export const CIBLE: "artisans" | "independants" = "independants";
 
-/**
- * Métiers de la nouvelle cible (valeur de prospects.category).
- * 2/12 (demande de Broise, après le STOP d'une coach en bilans de compétences contactée comme « coach sportif ») :
- * « Bilan de compétences » = cible À PART (campagne CAMPAGNE_BILANS, créée en pause) : maquette dans le style des coachs
- * en développement personnel, textes sur le bilan de compétences. Plus jamais rangé en « Coach sportif ».
- */
-export const METIERS_INDEPENDANTS = ["Photographe", "Coach sportif", "Bilan de compétences"] as const;
+/** Métiers de la nouvelle cible (valeur de prospects.category). */
+export const METIERS_INDEPENDANTS = ["Photographe", "Coach sportif"] as const;
 export type MetierIndep = (typeof METIERS_INDEPENDANTS)[number];
 
 export const estIndependant = (categorie: string | null | undefined): categorie is MetierIndep =>
@@ -27,19 +22,15 @@ export const estIndependant = (categorie: string | null | undefined): categorie 
 export const RECHERCHE_METIER: Record<MetierIndep, string> = {
   "Photographe": "photographe",
   "Coach sportif": "coach sportif",
-  "Bilan de compétences": "bilan de compétences",
 };
 
-/** Campagnes (2/12) : photographes et coachs ensemble ; bilans de compétences à part, pour ne pas refaire l'erreur. */
 export const CAMPAGNE_PRINCIPALE = "Photographes et coachs";
-export const CAMPAGNE_BILANS = "Bilans de compétences";
-export const METIER_BILAN = "Bilan de compétences" satisfies MetierIndep;
-export const campagneDuMetier = (m: string | null | undefined) => (m === METIER_BILAN ? CAMPAGNE_BILANS : CAMPAGNE_PRINCIPALE);
 
 /**
- * Reconnaît un professionnel du bilan de compétences / coaching professionnel : sur le NOM (pluriel et majuscules
- * compris : « Bilans de Compétences » passait à travers le 2/12), ou sur le texte de son site quand il en parle
- * plusieurs fois et ne parle presque pas de sport.
+ * Reconnaît un professionnel du bilan de compétences / coaching professionnel, qui n'est PAS la cible (2/12, décision de
+ * Broise : « ce ne sont pas des indépendants ») : sur le NOM (pluriel et majuscules compris : « Bilans de Compétences »
+ * passait à travers le 2/12 et une coach en bilans a été contactée comme « coach sportif »), ou sur le texte de son site
+ * quand il en parle plusieurs fois et ne parle presque pas de sport.
  */
 const BILAN_NOM = /bilans?\s+de\s+comp[ée]tences?|\bbilan\s+pro|coach(?:ing)?\s+(?:professionnel|de\s+carri[eè]re|carri[eè]re|emploi)|reconversion\s+pro|outplacement|orientation\s+professionnelle|accompagnement\s+(?:de\s+|à\s+la\s+)?reconversion/i;
 export function estBilanCompetences(nom: string | null | undefined, texteSite?: string | null): boolean {
@@ -67,22 +58,21 @@ export const PAS_INDEPENDANT = new RegExp([
   "\\bcomit[ée]\\b", "\\bligue\\b", "union sportive", "\\bstade\\b", "\\bgymnase\\b", "centre sportif", "complexe sportif", "salle de sport", "basic.?fit", "fitness park",
   "keep cool", "orange bleue", "neoness", "\\bagence\\b", "\\bagency\\b", "communication", "marketing", "\\blyc[ée]e\\b",
   "\\bcoll[èe]ge\\b", "[ée]cole", "universit", "\\biut\\b", "\\bcci\\b", "chambre d[e']", "\\bsyndicat\\b", "\\behpad\\b",
-  // 2/12 : « bilan de compétences » n'est plus écarté ici : c'est une cible à part (estBilanCompetences, vu AVANT ce filtre).
-  "h[ôo]pital", "clinique", "orientation scolaire",
+  // 2/12 : bilans de compétences (pluriel compris) écartés par estBilanCompetences, dans nEstPasIndependant et verifierMetier.
+  "h[ôo]pital", "clinique", "\\bvae\\b", "orientation scolaire",
 ].join("|"), "i");
 
 /** Sigles d'associations sportives en capitales (ASLTT, A.S. Lille…) : sensible à la casse. */
 const SIGLE_ASSO = /^(?:A\.?S\.?|U\.?S\.?)(?:[A-Z]{1,5}\b|\s)/;
 
 export const nEstPasIndependant = (nom: string | null | undefined): boolean =>
-  Boolean(nom && (PAS_INDEPENDANT.test(nom) || SIGLE_ASSO.test(nom.trim())));
+  Boolean(nom && (PAS_INDEPENDANT.test(nom) || SIGLE_ASSO.test(nom.trim()) || estBilanCompetences(nom)));
 
 /**
  * 2/12 (demande de Broise : « que Loïc et Coco ne laissent plus passer d'erreurs comme ça ») : le métier de la fiche
  * colle-t-il à ce que Google a renvoyé ? Utilisé par Loïc (à la recherche, puis avec le texte du site, et en rattrapage),
  * par Coco (vérification par le code, avant toute relecture) et à l'envoi (dernier filet).
- *   - pas un indépendant (club, collectivité, agence…) → écarter ;
- *   - un bilan de compétences rangé ailleurs → le ranger en « Bilan de compétences » ;
+ *   - pas un indépendant (club, collectivité, agence, bilan de compétences…) → écarter ;
  *   - un autre métier (sophrologue, naturopathe, kiné, institut de beauté… pour un coach ; studio de yoga, imprimerie,
  *     magasin… pour un photographe) → écarter, sauf si le nom dit AUSSI le métier cherché (« Coach sportif & naturopathe »).
  */
@@ -102,12 +92,10 @@ const AUTRES_METIERS_PHOTO: [RegExp, string][] = [
 const MOTS_COACH = /coach|sport|fitness|yoga|pilates|running|training|entra[iî]n|muscu|remise en forme|boxe|cross-?fit|personal/i;
 const MOTS_PHOTO = /photo|vid[ée]o|studio|image|film|shooting/i;
 
-export type VerifMetier =
-  | { ok: true }
-  | { ok: false; action: "ecarter"; pourquoi: string }
-  | { ok: false; action: "ranger"; metier: MetierIndep; pourquoi: string };
+export type VerifMetier = { ok: true } | { ok: false; action: "ecarter"; pourquoi: string };
 
 export function verifierMetier(nom: string | null | undefined, categorie: string | null | undefined, texteSite?: string | null): VerifMetier {
+  if (estBilanCompetences(nom, categorie === "Photographe" ? null : texteSite)) return { ok: false, action: "ecarter", pourquoi: "Bilan de compétences ou coaching professionnel : pas la cible." };
   if (nEstPasIndependant(nom)) return { ok: false, action: "ecarter", pourquoi: "Pas un indépendant (club, association, collectivité, agence, école…)." };
   const n = nom ?? "";
   if (categorie === "Photographe") {
@@ -120,16 +108,12 @@ export function verifierMetier(nom: string | null | undefined, categorie: string
     }
     return { ok: true };
   }
-  if (categorie === "Coach sportif" || categorie === "Bilan de compétences") {
-    if (estBilanCompetences(n, texteSite)) {
-      return categorie === "Bilan de compétences" ? { ok: true }
-        : { ok: false, action: "ranger", metier: "Bilan de compétences", pourquoi: "Bilan de compétences, pas coach sportif." };
-    }
+  if (categorie === "Coach sportif") {
     const autre = AUTRES_METIERS_COACH.find(([re]) => re.test(n));
-    if (autre && !(categorie === "Coach sportif" ? MOTS_COACH : /coach|bilan|carri[eè]re|reconversion/i).test(n.replace(autre[0], ""))) {
+    if (autre && !MOTS_COACH.test(n.replace(autre[0], ""))) {
       return { ok: false, action: "ecarter", pourquoi: `Autre métier (${autre[1]}) : pas la cible.` };
     }
-    if (categorie === "Coach sportif" && texteSite) {
+    if (texteSite) {
       const t = texteSite.toLowerCase();
       const sport = (t.match(/sport|fitness|musculation|cardio|remise en forme|perte de poids|running|course|yoga|pilates|entra[iî]nement|renforcement|boxe|s[ée]ance/g) ?? []).length;
       const ailleurs = AUTRES_METIERS_COACH.slice(0, 11).find(([re]) => (t.match(new RegExp(re.source, "gi")) ?? []).length >= 3);

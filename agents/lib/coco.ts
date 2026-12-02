@@ -25,7 +25,7 @@ import { coutEur, MODELE } from "./haiku.ts";
 import { LIEN_DEMO } from "./redaction-email.ts";
 import { phrasesTropLongues } from "./style.ts";
 import { METIERS } from "./metiers.ts";
-import { campagneDuMetier, estIndependant, verifierMetier } from "./cible.ts";
+import { estIndependant, verifierMetier } from "./cible.ts";
 
 /** D'où vient le problème d'un e-mail gardé (30/10) : qui doit le régler. */
 export type Cause = "email" | "maquette" | "artisan" | "autre";
@@ -87,7 +87,7 @@ export function decouper(corps: string): { message: string; fin: string } {
  * « ecarter » (l'artisan n'est pas à contacter), « annuler » (e-mail à ne pas envoyer), « maquette » (Sid), « email » (Valérie).
  */
 type Reglement = "ecarter" | "annuler" | "maquette" | "email";
-interface Probleme { texte: string; reglement: Reglement; metier?: string }
+interface Probleme { texte: string; reglement: Reglement }
 async function verifierParLeCode(sql: Sql, e: ARelire): Promise<Probleme[]> {
   const p: Probleme[] = [];
   const ajouter = (texte: string, reglement: Reglement) => p.push({ texte, reglement });
@@ -103,10 +103,10 @@ async function verifierParLeCode(sql: Sql, e: ARelire): Promise<Probleme[]> {
   }
   // 2/12 (demande de Broise, après une coach en bilans de compétences contactée comme « coach sportif ») : le métier de la
   // fiche est vérifié par le code AVANT toute relecture (même règle que Loïc : verifierMetier, cible.ts).
-  if (!e.relance_de && estIndependant(e.category)) {
+  // Relances comprises : une relance « coach sportif » à quelqu'un qui n'est pas la cible est annulée.
+  if (estIndependant(e.category)) {
     const v = verifierMetier(e.name, e.category);
-    if (!v.ok && v.action === "ecarter") ajouter(`métier faux : ${v.pourquoi}`, "ecarter");
-    else if (!v.ok) p.push({ texte: `métier faux : ${v.pourquoi}`, reglement: "maquette", metier: v.metier });
+    if (!v.ok) ajouter(`pas la cible : ${v.pourquoi}`, e.relance_de ? "annuler" : "ecarter");
   }
   if (!e.slug) ajouter("la maquette n'a pas d'adresse publique", "maquette");
   else if (e.website_status && !["pret", "publie"].includes(e.website_status)) ajouter(`la maquette n'est pas prête (${e.website_status})`, "maquette");
@@ -171,12 +171,11 @@ Réponds uniquement avec l'outil « relire_email ».`;
 const SYSTEME_INDEPENDANT = `
 
 IMPORTANT : cet e-mail s'adresse à la NOUVELLE CIBLE de Devanture (26/11), pas à un artisan.
-- Le destinataire est photographe, coach sportif ou professionnel du bilan de compétences, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
-- 2/12 : vérifie que le métier colle. Si le nom ou les textes montrent un bilan de compétences, une reconversion ou un coaching professionnel alors que le métier est « Coach sportif » (ou l'inverse), garde avec cause « maquette » et metier « Bilan de compétences » (ou « Coach sportif »).
+- Le destinataire est photographe ou coach sportif, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
 - Il a déjà un site, sans réservation en ligne (Loïc l'a vérifié ; ses tarifs sont peut-être déjà sur son site). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
 - La maquette contient ses prestations, une galerie de photos d'illustration, une page « à propos » et un bloc de réservation en ligne (le client choisit prestation, jour et heure). « Réserver en ligne », « à toute heure », « sans attendre votre réponse » sont donc exacts.
 - Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.
-- 2/12 : lis le NOM et les textes avec attention. Si la personne fait un autre métier que photographe, coach sportif ou bilan de compétences (sophrologue, naturopathe, hypnothérapeute, psychologue, kiné, ostéopathe, masseur, diététicien, institut de beauté, imprimerie…), garde avec cause « artisan » : ce n'est pas la cible, et l'appeler « coach » la vexerait.`;
+- 2/12 : lis le NOM et les textes avec attention. Si la personne fait un autre métier que photographe, coach sportif ou bilan de compétences (bilan de compétences, coaching professionnel ou reconversion, sophrologue, naturopathe, hypnothérapeute, psychologue, kiné, ostéopathe, masseur, diététicien, institut de beauté, imprimerie…), garde avec cause « artisan » : ce n'est pas la cible, et l'appeler « coach » la vexerait.`;
 
 const OUTIL = {
   name: "relire_email",
@@ -317,9 +316,7 @@ async function regler(sql: Sql, e: ARelire, avis: string, reglement: Reglement |
 
   let quoi: Reglement | "artisan" = reglement;
   if (quoi === "maquette" && estIndependant(p?.category)) {
-    // 26/11 : un photographe ou un coach garde son métier, Sid refait seulement sa maquette ; 2/12 : sauf si Coco a vu
-    // qu'il relève d'un autre métier de la cible (coach sportif ↔ bilan de compétences), et la campagne suit le métier.
-    metier = metier && estIndependant(metier) && metier !== "Photographe" && p!.category !== "Photographe" ? metier : p!.category;
+    metier = p!.category; // 26/11 : un photographe ou un coach garde son métier, Sid refait seulement sa maquette
   } else if (quoi === "maquette") {
     const bon = metier && LIBELLES_METIERS.includes(metier) ? metier
       : p?.category && LIBELLES_METIERS.includes(p.category) ? p.category : null;
@@ -339,11 +336,6 @@ async function regler(sql: Sql, e: ARelire, avis: string, reglement: Reglement |
     if (quoi === "maquette") {
       await t`update public.prospects set notes = ${ajouterNote(`[Coco → Sid] maquette refaite en ${metier} : ${avisCourt}`)},
               status = 'qualifie', category = ${metier} where id = ${e.prospect_id}`;
-      // 2/12 : un indépendant qui change de métier change aussi de campagne (bilans de compétences à part).
-      if (estIndependant(metier)) {
-        await t`update public.prospects set campaign_id = coalesce((select id from public.campaigns where name = ${campagneDuMetier(metier)} limit 1), campaign_id)
-                where id = ${e.prospect_id}`;
-      }
       await t`update public.websites set status = 'archive' where prospect_id = ${e.prospect_id} and kind = 'demo' and status <> 'archive'`;
     } else {
       // « [Coco] » est lu par Valérie comme remarque.
@@ -403,7 +395,7 @@ export async function relire(sql: Sql, opts: { max: number; taskId: string | nul
         // Le règlement le plus fort l'emporte : écarter > annuler > maquette > e-mail.
         const ordre: Reglement[] = ["ecarter", "annuler", "maquette", "email"];
         const reglement = ordre.find((r) => problemes.some((x) => x.reglement === r)) ?? "email";
-        const fait = await regler(sql, e, problemes.map((x) => x.texte).join(" ; "), reglement, problemes.find((x) => x.metier)?.metier ?? null);
+        const fait = await regler(sql, e, problemes.map((x) => x.texte).join(" ; "), reglement, null);
         await compter(fait, e, problemes.map((x) => x.texte).join(" ; "), null);
         continue;
       }
