@@ -99,6 +99,11 @@ try {
     select to_char(coalesce(s.sent_at, s.created_at) at time zone 'Europe/Paris', 'DD/MM HH24:MI') quand, s.status statut, coalesce(left(s.error_message, 60), '-') erreur
     from public.mailbox_messages s join public.mailbox_messages r on r.id = s.reply_to_id
     where s.direction = 'sortant' and s.sent_by = 'broise' and r.category = 'stop' and s.created_at > now() - interval '3 days'`);
+  t("Messages écrits par Broise, 3 derniers jours (date | statut | catégorie du message auquel il répond | erreur)", await sql`
+    select to_char(s.created_at at time zone 'Europe/Paris', 'DD/MM HH24:MI') quand, s.status statut, coalesce(r.category, '-') repond_a,
+           coalesce(left(s.error_message, 80), '-') erreur
+    from public.mailbox_messages s left join public.mailbox_messages r on r.id = s.reply_to_id
+    where s.direction = 'sortant' and s.sent_by = 'broise' and s.created_at > now() - interval '3 days' order by s.created_at`);
   t("Campagnes de la cible (nom | statut | prospects | à contacter | contactés)", await sql`
     select ca.name nom, ca.status statut, count(p.id)::int prospects,
            count(p.id) filter (where p.status in ('qualifie', 'demo_prete'))::int a_contacter,
