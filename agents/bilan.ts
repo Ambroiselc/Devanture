@@ -110,7 +110,7 @@ try {
            count(p.id) filter (where p.status in ('qualifie', 'demo_prete'))::int a_contacter,
            count(p.id) filter (where p.status = 'contacte')::int contactes
     from public.campaigns ca left join public.prospects p on p.campaign_id = ca.id
-    where ca.name in ('Photographes et coachs', 'Bilans de compétences') group by 1, 2`);
+    where ca.name = 'Photographes et coachs' group by 1, 2`);
   // 2/12 : ce que la vérification du métier (verifierMetier) dit des fiches de la cible déjà en base (noms jamais affichés).
   {
     const fiches = await sql<{ name: string; category: string; status: string }[]>`

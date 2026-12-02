@@ -166,7 +166,7 @@ async function lire(url: string): Promise<{ html: string; url: string } | null> 
 async function equipement(site: string): Promise<{ repond: boolean; resa: boolean; texte: string }> {
   const accueil = await lire(site);
   if (!accueil) return { repond: false, resa: false, texte: "" };
-  // 2/12 : texte de l'accueil, pour reconnaître un coach en bilans de compétences rangé par Google en « coach sportif ».
+  // 2/12 : texte de l'accueil, pour reconnaître un coach en bilans de compétences rangé par Google en « coach sportif » (pas la cible).
   const texte = accueil.html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").slice(0, 30_000);
   let resa = RESA.test(accueil.html);
   if (resa) return { repond: true, resa, texte };

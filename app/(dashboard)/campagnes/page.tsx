@@ -70,7 +70,7 @@ export default async function CampaignsPage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Badge tone={campaignStatus[c.status].tone}>{campaignStatus[c.status].label}</Badge>
-                  {/* 2/12 : reprendre / mettre en pause (Bilans de compétences créée en pause) */}
+                  {/* 2/12 : reprendre / mettre en pause */}
                   {(c.status === "en_pause" || c.status === "en_cours") && !c.is_demo && (
                     <form action={basculerCampagne}>
                       <input type="hidden" name="id" value={c.id} />

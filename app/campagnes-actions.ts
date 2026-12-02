@@ -1,6 +1,6 @@
 "use server";
 // 2/12 (demande de Broise) : mettre une campagne en pause ou la reprendre depuis la page Campagnes.
-// En pause : Valérie n'écrit plus, rien ne part, pas de relance ; pour « Bilans de compétences », Loïc ne la cherche pas exprès.
+// En pause : Valérie n'écrit plus, rien ne part, pas de relance.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
