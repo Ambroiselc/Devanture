@@ -305,6 +305,9 @@
   (reprise de l'échange, formule déjà évoquée lue dans ses messages par `lireFil`, découverte de son activité, réservation en ligne,
   choix Essentiel / Pro, lien de paiement le soir même ; version photographe / coach ou artisan), `ObjectionsInteresse`, répondeur adapté.
   Lien « 📞 Fiche d'appel » sur le bandeau jaune des intéressés (components/artisans-interesses.tsx, `prospectId` dans lib/interets.ts).
+  3/12 (demande de Broise) : la fiche chaude a 2 versions, bouton en haut (`ChoixVersion`, `?version=reponse|spontane`, « reponse » par défaut) :
+  « Il a accepté mon créneau » (il attend l'appel) ou « Appel spontané » (pas de réponse à la proposition d'appel : « Vous avez 5 minutes ? »,
+  sinon 2 soirs proposés par `deuxSoirs` ; répondeur court puis SMS / e-mail avec 2 créneaux, `RepondeurSpontane`).
 - Nouvelle cible (26/11, décision de Broise après 504 artisans et 0 intéressé) : photographes et coachs sportifs (`agents/lib/cible.ts`,
   `CIBLE = "independants"`). Loïc automatique → `agents/prospection-independants.ts` (recherche Google « par lot » : Text Search
   avec site, avis, téléphone, 1 requête = 20 fiches, plafond 950/mois ; communes ≥ 8 000 hab. du 59, 62, 80, 02, 60 ; UNE seule campagne « Photographes et coachs » (26/11, demande de Broise), couples métier + commune déjà

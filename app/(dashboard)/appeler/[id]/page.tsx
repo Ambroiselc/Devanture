@@ -281,7 +281,52 @@ function EchangeEmails({ fil }: { fil: MessageFil[] }) {
  * et on obtient une seule chose, son accord pour recevoir le lien de paiement. Version photographe / coach (réservation
  * en ligne, séances, galeries) ou artisan.
  */
-function ScriptInteresse({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
+/**
+ * 3/12 (demande de Broise, appel de Rémi) : deux versions de la fiche « chaude ». « reponse » = il a accepté le créneau
+ * proposé, il attend l'appel ; « spontane » = il n'a pas répondu à la proposition d'appel mais avait dit qu'un appel le
+ * soir lui allait : on demande d'abord s'il a 5 minutes, et sans réponse, message court puis SMS / e-mail avec 2 créneaux.
+ * Choix par le bouton en haut de la fiche (?version=…), « reponse » par défaut.
+ */
+type Version = "reponse" | "spontane";
+
+/** Les 2 prochains soirs ouvrables (hors dimanche), à proposer : « demain vendredi », « lundi ». */
+function deuxSoirs(): [string, string] {
+  const jours: string[] = [];
+  const nomJour = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long" }).format(d);
+  for (let i = 1; jours.length < 2 && i < 5; i++) {
+    const d = new Date(Date.now() + i * 86_400_000);
+    if (nomJour(d) === "dimanche") continue;
+    jours.push(i === 1 ? `demain ${nomJour(d)}` : nomJour(d));
+  }
+  return [jours[0], jours[1]];
+}
+
+/** « pour la maquette avec la réservation en ligne » (photographe / coach) ou « pour la maquette de votre site ». */
+function sujetAppel(a: AAppeler): string {
+  return estIndependant(a.metier) ? "pour la maquette avec la réservation en ligne" : "pour la maquette de votre site";
+}
+
+function ChoixVersion({ version }: { version: Version }) {
+  const bouton = (v: Version, texte: string) => (
+    <Lien href={`?version=${v}`} aria-current={version === v ? "page" : undefined}
+      className={`rounded-lg px-3 py-2 text-sm font-semibold ${version === v ? "bg-shop text-white dark:text-[var(--paper)]" : "text-shop hover:bg-shop-soft"}`}>
+      {texte}
+    </Lien>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm text-muted">Version de la fiche :</span>
+      <div className="inline-flex gap-1 rounded-xl border border-line bg-surface p-1">
+        {bouton("reponse", "✅ Il a accepté mon créneau")}
+        {bouton("spontane", "📞 Appel spontané")}
+      </div>
+    </div>
+  );
+}
+
+function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; version: Version }) {
+  const spontane = version === "spontane";
+  const [soir1, soir2] = deuxSoirs();
   const indep = estIndependant(a.metier);
   const photographe = a.metier === "Photographe";
   const prenom = prenomDe(fil, a.nom);
@@ -295,20 +340,37 @@ function ScriptInteresse({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
   const seance = a.metier === "Coach sportif" ? "séance" : "séance photo";
 
   return (
-    <Panel title="Script d'appel — il a demandé à être appelé">
+    <Panel title={spontane ? "Script d'appel — appel spontané (il n'attend pas ton appel)" : "Script d'appel — il a accepté ton créneau"}>
       <div className="divide-y divide-line">
-        <Etape n={1} titre="Ouvrir : c'est lui qui a demandé l'appel">
-          <Dire aide={<>
-            Pas de présentation à froid : il te connaît déjà{dernierLui ? <>, son dernier message date du {formatDate(dernierLui.quand)}</> : null}.
-            Ton but : qu&apos;il reparte avec une formule choisie et l&apos;accord pour recevoir le lien de paiement.
-          </>}>
-            Bonjour{prenom ? ` ${prenom}` : ""}, c&apos;est Ambroise, de Devanture. On s&apos;est écrit au sujet de votre site
-            {a.ville ? <> pour {a.nom.split(/\s[-–]\s/)[0]}</> : null}, et vous m&apos;aviez proposé qu&apos;on s&apos;appelle. C&apos;est un bon moment pour vous ?
-          </Dire>
-        </Etape>
+        {spontane ? (
+          <Etape n={1} titre="Ouvrir : lui demander s'il a 5 minutes">
+            <Dire aide={<>
+              Il avait dit qu&apos;un appel le soir lui allait, mais n&apos;a pas répondu à ta proposition de créneau : il ne t&apos;attend pas.
+              Va droit au but, sur un ton détendu{dernierLui ? <> (son dernier message date du {formatDate(dernierLui.quand)})</> : null}.
+              S&apos;il dit oui, enchaîne sur l&apos;étape 2. S&apos;il n&apos;a que peu de temps, saute à l&apos;étape 5 (choisir la formule).
+            </>}>
+              Bonjour{prenom ? ` ${prenom}` : ""}, c&apos;est Ambroise de Devanture, {sujetAppel(a)}. Vous avez 5 minutes, ou je vous rappelle à un meilleur moment ?
+            </Dire>
+            <p className="text-sm font-medium">S&apos;il est occupé :</p>
+            <Dire aide="Ne force pas. Note le créneau choisi en bas (« À rappeler »), et confirme-le par SMS ou e-mail juste après.">
+              Pas de souci. {soir1.charAt(0).toUpperCase() + soir1.slice(1)} vers 18 h, ou {soir2} vers 18 h, qu&apos;est-ce qui vous arrange le mieux ?
+            </Dire>
+          </Etape>
+        ) : (
+          <Etape n={1} titre="Ouvrir : il a accepté ce créneau, il t'attend">
+            <Dire aide={<>
+              Pas de présentation à froid : il te connaît déjà{dernierLui ? <>, son dernier message date du {formatDate(dernierLui.quand)}</> : null}.
+              Ton but : qu&apos;il reparte avec une formule choisie et l&apos;accord pour recevoir le lien de paiement.
+            </>}>
+              Bonjour{prenom ? ` ${prenom}` : ""}, c&apos;est Ambroise, de Devanture. Je vous appelle comme convenu au sujet de votre site
+              {a.ville ? <> pour {a.nom.split(/\s[-–]\s/)[0]}</> : null}. C&apos;est toujours un bon moment pour vous ?
+            </Dire>
+          </Etape>
+        )}
 
         <Etape n={2} titre="Reprendre là où vous en étiez">
           <Dire aide="Rappelle en une phrase ce qui est déjà dit par e-mail : il n'a pas à te reposer ses questions.">
+            {spontane && <>Merci. Vous m&apos;aviez dit qu&apos;un appel en soirée vous allait, alors j&apos;ai tenté ma chance. </>}
             {formule === "Essentiel"
               ? <>Vous m&apos;aviez demandé les tarifs, et on avait vu la formule Essentiel : {essentiel}, puis 19 € par mois sans engagement. </>
               : formule === "Pro"
@@ -397,6 +459,39 @@ function ScriptInteresse({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
   );
 }
 
+/** Appel spontané sans réponse : message court, puis SMS ou e-mail avec 2 créneaux (3/12, demande de Broise). */
+function RepondeurSpontane({ a, fil }: { a: AAppeler; fil: MessageFil[] }) {
+  const prenom = prenomDe(fil, a.nom);
+  const [soir1, soir2] = deuxSoirs();
+  const num = telLien(a.telephone)?.replace(/^tel:/, "");
+  const sms = `Bonsoir${prenom ? ` ${prenom}` : ""}, c'est Ambroise de Devanture. Je viens d'essayer de vous appeler ${sujetAppel(a)}. `
+    + `Est-ce que ${soir1} vers 18h ou ${soir2} vers 18h vous irait pour qu'on s'appelle 10 minutes ? Sinon dites-moi simplement le moment qui vous arrange. Bonne soirée !`;
+  const email = `Bonjour${prenom ? ` ${prenom}` : ""},\n\nJ'ai essayé de vous appeler ce soir ${sujetAppel(a)}. `
+    + `Est-ce que ${soir1} vers 18h ou ${soir2} vers 18h vous irait pour qu'on en parle 10 minutes au téléphone ? `
+    + `Si aucun des deux ne vous convient, dites-moi simplement le moment qui vous arrange.\n\nBonne soirée,\nAmbroise`;
+  return (
+    <>
+      <Dire aide="Un seul message, court. Puis envoie tout de suite le SMS (ou l'e-mail si c'est un fixe), et coche « Messagerie » en bas.">
+        Bonjour{prenom ? ` ${prenom}` : ""}, c&apos;est Ambroise de Devanture, {sujetAppel(a)}. Je vous envoie deux créneaux par message pour qu&apos;on s&apos;appelle. Bonne soirée !
+      </Dire>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Puis le SMS :</p>
+        <p className="whitespace-pre-line rounded-lg border border-line bg-paper px-3 py-2 text-sm">{sms}</p>
+        {num && (
+          <a href={`sms:${num}?&body=${encodeURIComponent(sms)}`}
+            className="inline-block rounded-lg bg-shop px-4 py-2 text-sm font-semibold text-white hover:opacity-90 dark:text-[var(--paper)]">
+            💬 Ouvrir ce SMS sur mon téléphone
+          </a>
+        )}
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Ou l&apos;e-mail (à envoyer depuis la <Lien href="/boite" className="text-shop hover:underline">boîte mail</Lien>, dans votre fil) :</p>
+        <p className="whitespace-pre-line rounded-lg border border-line bg-paper px-3 py-2 text-sm">{email}</p>
+      </div>
+    </>
+  );
+}
+
 function ObjectionsInteresse({ a }: { a: AAppeler }) {
   const indep = estIndependant(a.metier);
   return (
@@ -446,10 +541,11 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
 }
 
 export default async function FicheAppel({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ info?: string; erreur?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ info?: string; erreur?: string; version?: string }>;
 }) {
   const { id } = await params;
-  const { info, erreur } = await searchParams;
+  const { info, erreur, version: versionDemandee } = await searchParams;
+  const version: Version = versionDemandee === "spontane" ? "spontane" : "reponse";
   const notice = messages[erreur ?? info ?? ""];
   let a: AAppeler | undefined;
   let probleme: string | null = null;
@@ -526,13 +622,22 @@ export default async function FicheAppel({ params, searchParams }: {
         </div>
       </Panel>
 
+      {interesse && <ChoixVersion version={version} />}
+
       {interesse && <EchangeEmails fil={fil} />}
 
       <Panel title="Avant d'appeler">
         <ul className="list-disc space-y-1 px-9 py-4 text-sm">
+          {interesse && version === "spontane" && (
+            <li>
+              <span className="font-medium">Appel spontané</span> : il avait dit qu&apos;un appel le soir lui allait, mais n&apos;a pas confirmé de créneau.
+              Appelle en début de soirée (vers 18 h), demande-lui d&apos;abord s&apos;il a 5 minutes. S&apos;il ne décroche pas : un message court, puis le SMS ou l&apos;e-mail
+              avec 2 créneaux (tout est prêt dans « Répondeur » plus bas).
+            </li>
+          )}
           {interesse && (
             <li>
-              <span className="font-medium">C&apos;est lui qui a demandé à te parler</span> : relis votre échange ci-dessus, et garde la carte « Liens de paiement »
+              <span className="font-medium">{version === "spontane" ? "Il est déjà intéressé" : "Il a accepté ton créneau"}</span> : relis votre échange ci-dessus, et garde la carte « Liens de paiement »
               (<Lien href="/boite" className="text-shop hover:underline">boîte mail</Lien>) ouverte pour lui envoyer le bon lien juste après l&apos;appel.
             </li>
           )}
@@ -561,7 +666,7 @@ export default async function FicheAppel({ params, searchParams }: {
         </ul>
       </Panel>
 
-      {interesse ? <ScriptInteresse a={a} fil={fil} /> : <Script a={a} />}
+      {interesse ? <ScriptInteresse a={a} fil={fil} version={version} /> : <Script a={a} />}
       {interesse ? <ObjectionsInteresse a={a} /> : <Objections a={a} />}
 
       <Panel title="Répondeur (20 secondes)">
@@ -573,6 +678,9 @@ export default async function FicheAppel({ params, searchParams }: {
               Raccroche, coche « Messagerie » en bas, et réessaie à un autre moment de la journée.
             </p>
           )}
+          {interesse && version === "spontane" ? (
+            <RepondeurSpontane a={a} fil={fil} />
+          ) : (
           <Dire aide="Puis coche « Messagerie » en bas et rappelle dans 2 ou 3 jours, à un autre moment de la journée.">
             {interesse
               ? <>Bonjour{prenomDe(fil, a.nom) ? ` ${prenomDe(fil, a.nom)}` : ""}, c&apos;est Ambroise, de Devanture : je vous appelle comme convenu au sujet de votre site.
@@ -580,6 +688,7 @@ export default async function FicheAppel({ params, searchParams }: {
               : <>Bonjour, c&apos;est Ambroise Le Clerc, de Devanture. Je vous ai envoyé par e-mail une maquette de site faite pour {a.nom}, et j&apos;aurais aimé avoir votre avis.
                   Je vous rappelle dans quelques jours, ou vous pouvez simplement répondre à l&apos;e-mail. Bonne journée !</>}
           </Dire>
+          )}
         </div>
       </Panel>
 
