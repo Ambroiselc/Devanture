@@ -1,0 +1,42 @@
+# Rappels des déclarations de la micro-entreprise (3/12, demande de Broise) : voir agents/rappels-declarations.ts.
+# Chaque jour, un e-mail part si une échéance (Urssaf, CFE, impôt sur le revenu) tombe le lendemain.
+# Lancé à l'heure par le Worker Cloudflare « devanture-reveil » (workers/reveil/src/index.ts) : 29 16 * * * (UTC).
+# À la main (Actions > Run workflow) : « test » envoie tout de suite le prochain rappel, avec « [Test] » dans l'objet.
+# Secrets : RESEND_API_KEY, EMAIL_FROM (déjà en place) ; RAPPELS_A (facultatif, adresse qui reçoit les rappels ;
+# sinon ALERTE_A, sinon l'adresse pro de Broise).
+
+name: Rappels des déclarations
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Envoyer tout de suite le prochain rappel (objet « [Test] »)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rappels-declarations
+  cancel-in-progress: false
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      RAPPELS_A: ${{ secrets.RAPPELS_A }}
+      ALERTE_A: ${{ secrets.ALERTE_A }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prochaines échéances
+        run: node agents/rappels-declarations.ts --liste
+      - name: Envoyer le rappel du jour
+        run: node agents/rappels-declarations.ts ${{ inputs.test && '--test' || '' }}

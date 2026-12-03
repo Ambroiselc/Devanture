@@ -59,6 +59,11 @@ const PLANNINGS: Planning[] = [
     description: "Copie de sécurité de toutes les données.",
     rythme: "chaque lundi, la nuit", heuresUtc: [2], minutes: [17], jours: [1], workflow: "sauvegarde-supabase.yml",
   },
+  {
+    cle: "rappels", agent: null, titre: "Rappels des déclarations",
+    description: "T'envoie un e-mail la veille de chaque échéance (Urssaf, CFE, impôt sur le revenu). Ne fait rien les autres jours.",
+    rythme: "chaque jour, en fin d'après-midi", heuresUtc: [16], minutes: [29], jours: [], workflow: "rappels-declarations.yml",
+  },
 ];
 
 export interface ProchaineTache {

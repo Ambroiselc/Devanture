@@ -406,6 +406,11 @@
   (consigne sur /bienvenue pour les indépendants), sinon pas de photo. Textes : `redigerSiteIndependant`, photos :
   `regarderPhotosIndependant` (redaction-site.ts) ; pages Pro + mentions légales (Cal.com cité) : site-final-independant.ts.
   Aperçu : /demo/exemple-photographe?site=1 (et exemple-coach ; `&resa=0`, `&portrait=0`).
+- Rappels des déclarations (3/12, demande de Broise : « un mail la veille de chaque échéance ») : `agents/rappels-declarations.ts`,
+  workflow `rappels-declarations.yml` lancé chaque jour à 16 h 29 UTC par devanture-reveil ; e-mail Resend (alertes@) vers le secret
+  `RAPPELS_A` si une échéance tombe le lendemain : Urssaf (`PERIODICITE`, trimestrielle ; 1re le 30/04/2027 pour le 26/10/2026 au
+  31/03/2027, règle des 90 jours), CFE (1447-C-SD avant le 31/12/2026, paiement le 15/12), impôt sur le revenu (`DATES_IMPOT`
+  à compléter chaque avril, sinon estimation au 1er jeudi de juin). `--liste` / `--apercu` n'envoient rien ; input « test ».
 - Données personnelles : respecter `docs/registre-rgpd.md` (B2B uniquement, sources publiques, 3 ans max,
   lien de désinscription dans chaque e-mail). Mettre le registre à jour à chaque nouvel outil.
 - Vérifier avec `npm run typecheck` puis `npm run build` avant de dire que c'est fini.

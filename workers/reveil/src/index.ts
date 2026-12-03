@@ -16,6 +16,7 @@ const TACHES: Tache[] = [
   { workflow: "agent-site.yml", cron: "47 8 * * 1-5" },                  // Pedro : sites des clients
   { workflow: "controle-spam.yml", cron: "41 6 * * 1" },                 // contrôle anti-spam du lundi
   { workflow: "sauvegarde-supabase.yml", cron: "17 2 * * 1" },           // sauvegarde du lundi
+  { workflow: "rappels-declarations.yml", cron: "29 16 * * *" },        // rappels Urssaf / CFE / impôts (la veille)
 ];
 
 /** Une partie d'expression cron (« 7,37 », « 7-16 », « 7-19/2 », « * », « 1-5 ») contient-elle cette valeur ? */
