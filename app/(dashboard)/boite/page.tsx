@@ -200,19 +200,33 @@ export default async function BoitePage({ searchParams }: {
       const { data } = await supabase.from("prospects").select("*").eq("id", idProspectFil).maybeSingle();
       prospectFil = (data as Prospect | null) ?? undefined;
     }
-    if (prospection && (prospection.status === "envoye" || prospection.status === "repondu")) {
+    // 3/12 (demande de Broise) : TOUS les e-mails de prospection partis à ce prospect (premier e-mail ET relance), pas
+    // seulement le dernier, pour voir dans le fil à quoi il répond.
+    type EnvoiFil = { id: string; subject: string; body: string | null; sent_at: string | null; created_at: string;
+                      status: string; delivery_status: string | null; is_demo: boolean; relance_de: string | null };
+    let envoisFil: EnvoiFil[] = prospection && (prospection.status === "envoye" || prospection.status === "repondu")
+      ? [prospection as unknown as EnvoiFil] : [];
+    if (idProspectFil && isSupabaseConfigured) {
+      const supabase = await createClient();
+      const { data } = await supabase.from("emails")
+        .select("id, subject, body, sent_at, created_at, status, delivery_status, is_demo, relance_de")
+        .eq("prospect_id", idProspectFil).in("status", ["envoye", "repondu"]).not("sent_at", "is", null)
+        .order("sent_at", { ascending: true }).limit(10);
+      if (data?.length) envoisFil = data as EnvoiFil[];
+    }
+    for (const e of envoisFil) {
       bulles.push({
-        id: `e-${prospection.id}`,
+        id: `e-${e.id}`,
         deMoi: true,
-        auteur: "Toi · e-mail de prospection (rédigé par Valérie)",
+        auteur: e.relance_de ? "Toi · relance" : "Toi · e-mail de prospection (rédigé par Valérie)",
         adresse: prospectFil?.email ?? null,
-        date: prospection.sent_at ?? prospection.created_at,
-        objet: prospection.subject,
-        texte: corpsProspection(prospection.body),
-        badges: [prospection.delivery_status && livraison[prospection.delivery_status]
-          ? livraison[prospection.delivery_status] : { label: "Envoyé", tone: "info" as Tone }],
+        date: e.sent_at ?? e.created_at,
+        objet: e.subject,
+        texte: corpsProspection(e.body ?? ""),
+        badges: [e.delivery_status && livraison[e.delivery_status]
+          ? livraison[e.delivery_status] : { label: "Envoyé", tone: "info" as Tone }],
         pieces: [],
-        demo: prospection.is_demo,
+        demo: e.is_demo,
       });
     }
     for (const m of duFil) {
@@ -235,6 +249,7 @@ export default async function BoitePage({ searchParams }: {
         demo: m.is_demo,
       });
     }
+    bulles.sort((a, b) => a.date.localeCompare(b.date));
     dernierRecu = [...duFil].reverse().find((m) => m.direction === "entrant");
     titre = bulles.length ? (bulles.find((b) => !b.deMoi)?.objet || bulles[0].objet || "(sans objet)") : "";
   }
