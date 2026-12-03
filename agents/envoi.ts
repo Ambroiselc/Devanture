@@ -497,12 +497,23 @@ async function main() {
       const resteJour = Math.max(0, PLAFOND_JOUR - jour);
       return heure >= 17.5 ? resteJour : Math.min(resteJour, Math.max(0, Math.ceil(PLAFOND_JOUR / VAGUES_PAR_JOUR) - vague));
     };
-    const relancesIndep = ordre.length === 0 ? [] : await selection(true, Math.min(ordre.length, placesGroupe(true, true)), args.email ? undefined : "independants");
-    const relancesArtisans = ordre.length === 0 || args.email ? [] : await selection(true, Math.min(ordre.length - relancesIndep.length, placesGroupe(true, false)), "artisans");
+    // 3/12 (demande de Broise : « je veux mes 25 nouveaux prospects par jour ») : les PREMIERS e-mails passent d'abord
+    // (un quart de PLAFOND_JOUR par vague, le reste au rattrapage), et les places du jour qu'il leur faudra encore aux
+    // vagues suivantes sont RÉSERVÉES : les relances n'ont que ce qui reste (50 par jour avec 2 boîtes = 25 premiers
+    // e-mails + 25 relances). Parmi les relances : photographes et coachs d'abord (fenêtre du 6e au 8e jour), puis les
+    // artisans dans les places restantes (fenêtre de 30 jours). Au rattrapage de 17 h 30, plus de réserve : les places
+    // que les premiers e-mails n'ont pas prises (stock vide) vont aux relances.
+    const premiers = ordre.length === 0 ? [] : await selection(false, Math.min(ordre.length, placesGroupe(false, null)));
+    const premiersDuJour = groupes.filter((g) => !g.relance).reduce((t, g) => t + g.aujourdhui, 0);
+    const resteDuJour = canaux.reduce((t, c) => t + Math.max(0, c.quota - c.aujourdhui), 0);
+    const reservePremiers = args.email || heure >= 17.5 ? 0 : Math.max(0, PLAFOND_JOUR - premiersDuJour - premiers.length);
+    const placesRelances = Math.max(0, Math.min(ordre.length - premiers.length, resteDuJour - premiers.length - reservePremiers));
+    const relancesIndep = placesRelances === 0 ? [] : await selection(true, Math.min(placesRelances, placesGroupe(true, true)), args.email ? undefined : "independants");
+    const relancesArtisans = placesRelances === 0 || args.email ? [] : await selection(true, Math.min(placesRelances - relancesIndep.length, placesGroupe(true, false)), "artisans");
     const relancesVague = [...relancesIndep, ...relancesArtisans];
-    const premiers = ordre.length === 0 ? [] : await selection(false, Math.min(ordre.length - relancesVague.length, placesGroupe(false, null)));
+    // Les relances d'abord dans la file : elles ne peuvent partir que de la boîte de leur premier e-mail.
     const liste = [...relancesVague, ...premiers];
-    await journal(sql, taskId, "info", `Vague : ${relancesIndep.length} relance(s) photographes/coachs, ${relancesArtisans.length} relance(s) d'artisans, ${premiers.length} premier(s) e-mail(s) (au plus ${PLAFOND_JOUR} par jour pour chacun).`);
+    await journal(sql, taskId, "info", `Vague : ${relancesIndep.length} relance(s) photographes/coachs, ${relancesArtisans.length} relance(s) d'artisans, ${premiers.length} premier(s) e-mail(s) (au plus ${PLAFOND_JOUR} par jour pour chacun ; ${reservePremiers} place(s) gardée(s) pour les premiers e-mails des vagues suivantes).`);
 
     let erreursDeSuite = 0;
     let n = 0;

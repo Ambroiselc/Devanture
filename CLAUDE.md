@@ -57,7 +57,10 @@
   (`JOURS_AVANT_RELANCE_INDEPENDANTS`, relance.ts), artisans J+6. 2/12 (demande de Broise, 50 premiers e-mails le 27/11) :
   photographes et coachs relancés du 6e au 8e jour seulement (`JOURS_AVANT_RELANCE_INDEPENDANTS` = 6, `JOURS_FIN_RELANCE_INDEPENDANTS` = 8,
   jours calendaires de Paris), premier arrivé premier relancé (ordre `o.sent_at` dans envoi.ts, sans priorité aux maquettes
-  ouvertes), toujours 25 par jour au plus ; une relance pas partie à la fin du 8e jour passe « annule » (preparerRelances). Un prospect qui a répondu (Rémi/Triprod) n'a jamais de relance.
+  ouvertes), toujours 25 par jour au plus ; une relance pas partie à la fin du 8e jour passe « annule » (preparerRelances).
+  3/12 (demande de Broise : « je veux mes 25 nouveaux prospects par jour ») : les PREMIERS e-mails passent d'abord dans chaque
+  vague (7, le reste au rattrapage) et les places qu'il leur faudra encore dans la journée sont réservées (`reservePremiers`) ;
+  les relances n'ont que le reste du quota du jour (photographes / coachs d'abord, puis artisans). Au rattrapage, plus de réserve. Un prospect qui a répondu (Rémi/Triprod) n'a jamais de relance.
   Plafond par vague (19/11, demande de Broise : « une douzaine par série, pas tout d'un coup ») : chaque canal envoie au plus
   ceil(quota du jour / 4) par vague (≈ 14 avec 2 boîtes à 25), envoyés en entier au premier passage de la vague (20/11), même après une vague sautée ; seul le rattrapage
   (à partir de 17 h 30, heure de Paris) envoie tout le reste du quota d'un coup.
