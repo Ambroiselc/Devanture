@@ -365,6 +365,9 @@
   Literata, Spectral, Petrona, Archivo, Familjen Grotesk, Schibsted Grotesk, Albert Sans, Public Sans, Onest (ne pas
   reprendre Inter, Space Grotesk, Instrument Serif, Geist, Syne, Fraunces). Plus de « // » ni de police « code » (coach
   « Méthode »), plus de barre de progression en dégradé ni d'en-tête en verre dépoli (moderne.ts). Relance : « Je me permets de revenir vers vous… » gardé (choix de Broise, 1/12).
+  4/12 (demande de Broise, « je voulais vous la montrer avant tout le reste » dans un e-mail à un photographe) : formules floues
+  qui renvoient à un contexte inconnu du lecteur (« avant tout le reste », « avant toute chose », « en avant-première »…) interdites
+  dans CONSIGNES_HUMAINES et les deux prompts de Valérie, repérées par `ticsIA` (Valérie réécrit), corrigées par Coco.
 - Bilans de compétences EXCLUS (2/12, décision de Broise après le STOP vexé d'une coach en bilans de compétences contactée
   comme « coach sportif » : le filtre ne voyait pas le pluriel « Bilans de Compétences » ; une cible à part a été essayée puis
   retirée le même jour : « ce ne sont pas des indépendants »). `estBilanCompetences(nom, texteSite)` (cible.ts : nom, pluriel
