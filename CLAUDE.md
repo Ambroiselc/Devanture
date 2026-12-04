@@ -143,6 +143,10 @@
   au hasard (`?v=<code>` pour en garder un). Nouvelle variante : l'ajouter dans le modèle ET dans `NB_VARIANTES`.
   Nettoyage quotidien (`agents/nettoyage.ts` → `public.nettoyer_base()`) : photos inutiles, coordonnées des opposés,
   journaux > 90 jours, prospects > 3 ans. Ne touche jamais `opposition_list`.
+  4/12 (demande de Broise, « 41 maquettes ouvertes puis 40 ») : les maquettes et e-mails PARTIS des prospects « refusé » depuis
+  7 jours ne sont plus supprimés mais vidés (textes, slug, url ; maquette archivée ; détail des visites effacé), pour que les
+  compteurs (contactés, relances, maquettes ouvertes) ne reculent plus (migration 20261204000000_nettoyage_garde_compteurs.sql).
+  menage.ts ne supprime plus une maquette archivée qui a été ouverte (`vues = 0`).
   Boîte mail (27/10, `docs/boite-mail.md`) : Worker Cloudflare `workers/boite-mail` (Email Routing → `mailbox_messages`,
   copie Gmail, réveille le workflow `agent-boite.yml`) ; Inès (`agents/boite.ts`, agent `boite`, page `/ines` ; la boîte mail elle-même,
   façon messagerie — Reçus, Envoyés avec la prospection de Valérie, Brouillons, Spam — est sur `/boite?dossier=…&m=<fil>`) trie,
