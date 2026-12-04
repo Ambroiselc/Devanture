@@ -85,6 +85,7 @@ async function main() {
     const archivees = await tx<{ id: string }[]>`
       select w.id from public.websites w
       where w.kind = 'demo' and w.status = 'archive' and not (w.prospect_id = any(${ids}))
+        and w.vues = 0 -- 4/12 : une maquette ouverte reste (compteur « maquettes ouvertes »)
         and not exists (select 1 from public.emails e where e.website_id = w.id and e.sent_at is not null)`;
     lignes.push(`3. Maquettes archivées jamais envoyées : **${archivees.length}**.`);
 
