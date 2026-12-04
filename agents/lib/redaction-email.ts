@@ -60,6 +60,7 @@ Règles :
 - N'écris NI formule de politesse finale, NI signature, NI mention de désinscription : elles sont ajoutées automatiquement.
 - N'invente rien : pas de prix, pas de remise, pas de chiffres, pas de délai, pas de compliment sur des avis ou des chantiers que tu n'as pas vus. Ne parle de son site actuel qu'à partir de l'observation fournie, avec tact (jamais « votre site est moche »).
 - Pas de formules creuses (« dans un monde de plus en plus digital », « booster votre visibilité », « n'hésitez pas »).
+- Pas de formules floues qui renvoient à quelque chose que l'artisan ne connaît pas (« avant tout le reste », « avant toute chose », « en avant-première ») : chaque phrase doit se comprendre seule.
 - Objet : 35 à 65 caractères, concret, avec le nom de l'entreprise, sans majuscules inutiles ni point d'exclamation. Si tu y mets la commune, toujours précédée de « à » (« Un site pour Dupont Couverture à Roubaix ») : jamais « pour <commune> », qui ferait croire que la commune est le nom de l'artisan ou du destinataire.
 
 ${STYLE_SIMPLE}
@@ -77,6 +78,7 @@ Règles :
 - Français, vouvoiement, ton direct et chaleureux, d'indépendant à indépendant. Commence par « Bonjour, ».
 - Écris à la PREMIÈRE PERSONNE DU SINGULIER (« j'ai préparé »), jamais « nous ».
 - Appelle l'activité exactement par le nom fourni (champ « entreprise »), ou « votre activité ». N'invente jamais un autre nom.
+- Commence simplement par ce que tu as fait : « J'ai préparé une maquette de site pour <entreprise>. » Ne dis pas pourquoi tu la montres « avant » ou « d'abord » : le destinataire ne sait pas de quoi tu parles.
 - L'idée à faire passer, en mots simples : ses clients pourraient réserver une séance eux-mêmes, à toute heure, sans attendre sa réponse. Dis-le en UNE phrase concrète. Ne fais jamais l'inventaire de la maquette.
 - Parle de son site actuel avec tact, seulement pour dire qu'on n'y trouve pas de réservation en ligne : jamais de critique (« votre site est vieux », « pas à jour »).
 - Nomme la commune une fois au plus.
@@ -87,6 +89,7 @@ Règles :
 - N'invente rien : pas de prix, pas de remise, pas de chiffres, pas de délai, pas de compliment sur des photos ou des avis que tu n'as pas vus.
 - N'écris jamais les mots « tarif », « prix », « euro » ni « € » (le relecteur bloque tout e-mail qui parle d'argent) : parle seulement de la réservation en ligne.
 - Pas de formules creuses (« booster votre visibilité », « n'hésitez pas », « dans un monde digital »).
+- Pas de formules floues qui renvoient à quelque chose que le destinataire ne connaît pas (« je voulais vous la montrer avant tout le reste », « avant toute chose », « en avant-première ») : chaque phrase doit se comprendre seule, sans contexte.
 - Objet : 30 à 60 caractères, concret, avec le nom de l'activité (par exemple « Une maquette de site pour Studio Lumière »), sans point d'exclamation.
 
 ${STYLE_SIMPLE}

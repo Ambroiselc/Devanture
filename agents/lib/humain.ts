@@ -12,6 +12,7 @@ export const CONSIGNES_HUMAINES = `Écris comme une vraie personne pressée, pas
 - la tournure « ce n'est pas X, c'est Y » et les fausses questions suivies de leur réponse (« Le résultat ? … ») ;
 - les mots gonflés : sublimer, capturer l'essence, immortaliser, moments précieux, inoubliable, unique, authentique, passion, bienveillant, sur-mesure, accompagner pas à pas, révéler, transformer, booster, optimiser, incontournable, véritable, au cœur de, n'hésitez pas, je me permets, je reste à votre disposition, en tant que ;
 - les compliments vagues (« j'ai été impressionné par votre travail ») et les phrases d'ouverture creuses (« J'espère que vous allez bien ») ;
+- les formules floues qui renvoient à quelque chose que le lecteur ne connaît pas (« je voulais vous la montrer avant tout le reste », « avant toute chose », « en avant-première », « comme convenu », « suite à mes recherches ») : dis simplement ce que tu as fait et ce que ça lui apporte (« J'ai préparé une maquette de site pour Studio Lumière. ») ;
 - les émojis, le gras, les points d'exclamation, les points de suspension.
 Préfère des mots simples et précis, quitte à ce que ce soit un peu moins « joli ».`;
 
@@ -28,6 +29,8 @@ const TICS: [RegExp, string][] = [
   [/\bj['’]espère que (?:vous allez bien|ce (?:message|mail|courriel) vous trouve)/i, "ouverture creuse"],
   [/\ben tant que (?:photographe|coach|professionnel|indépendant|artisan)/i, "« en tant que »"],
   [/\b(?:le résultat|la clé|le secret|la différence)\s*\?/i, "fausse question"],
+  // 4/12 (demande de Broise, « je voulais vous la montrer avant tout le reste ») : référence à un « reste » inconnu du lecteur.
+  [/\bavant (?:tout le reste|toute (?:autre )?chose|(?:tout|toute) autre chose|de vous parler d['’]autre chose)\b|\ben avant-première\b|\bje (?:voulais|tenais à) vous (?:la |le |les )?(?:montrer|présenter|faire découvrir) (?:en premier|d['’]abord|avant)/i, "formule floue (« avant tout le reste »)"],
   [/\p{Extended_Pictographic}/u, "émoji"],
   [/\*\*[^*]+\*\*/, "gras"],
 ];
