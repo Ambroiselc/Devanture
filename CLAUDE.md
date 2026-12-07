@@ -312,6 +312,12 @@
   3/12 (demande de Broise) : la fiche chaude a 2 versions, bouton en haut (`ChoixVersion`, `?version=reponse|spontane`, « reponse » par défaut) :
   « Il a accepté mon créneau » (il attend l'appel) ou « Appel spontané » (pas de réponse à la proposition d'appel : « Vous avez 5 minutes ? »,
   sinon 2 soirs proposés par `deuxSoirs` ; répondeur court puis SMS / e-mail avec 2 créneaux, `RepondeurSpontane`).
+  7/12 (demande de Broise : un photographe qui avait répondu « Non merci ! » était proposé à l'appel, « chaud » + « a déjà écrit ») :
+  un refus n'est jamais « a déjà écrit » (`refus` dans lib/a-appeler.ts : fiche « refusé » ou dernier message écrit rangé
+  « pas_interesse » / « stop ») ; panneau « Ont refusé : ne pas appeler », fiche sans bouton d'appel. Inès passe la fiche
+  « refusé » dès le tri (`marquerRefus`, avant la relecture de la réponse), l'adresse de la FICHE en opposition une fois la
+  réponse partie ; refus clair reconnu par le code (`refusClair`, agents/lib/boite.ts, tests `node agents/test-refus.ts`).
+  Rattrapage : `agents/refus-a-corriger.ts` (« refus » / « refus appliquer » en 1re ligne de tests/compteur.txt ; 4 fiches corrigées le 7/12).
 - Nouvelle cible (26/11, décision de Broise après 504 artisans et 0 intéressé) : photographes et coachs sportifs (`agents/lib/cible.ts`,
   `CIBLE = "independants"`). Loïc automatique → `agents/prospection-independants.ts` (recherche Google « par lot » : Text Search
   avec site, avis, téléphone, 1 requête = 20 fiches, plafond 950/mois ; communes ≥ 8 000 hab. du 59, 62, 80, 02, 60 ; UNE seule campagne « Photographes et coachs » (26/11, demande de Broise), couples métier + commune déjà

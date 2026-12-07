@@ -1,2 +1,2 @@
-refus appliquer
+refus
 19/11 : vérification après recalcul
