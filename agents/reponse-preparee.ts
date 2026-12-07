@@ -57,7 +57,29 @@ try {
   const [r] = await sql<{ signature: string | null }[]>`select signature from public.agent_settings where agent = 'boite'`;
   let signature = r?.signature?.trim() || "Ambroise Le Clerc\nDevanture";
   if (estIndependant(p.category)) signature = signature.replace(/sites web pour les artisans\b/, "sites web pour les indépendants et les artisans");
-  const corps = `${reste.join("\n").trim().replace("{salutation}", salutation)}\n${signature}`;
+  // 7/12 (demande de Broise, relance après un appel manqué) : {maquette} = lien de SA maquette, tel qu'il figure dans nos
+  // e-mails (même domaine), sinon /m/<slug> de sa démo ; obligatoire si utilisé (rien ne part sans le lien).
+  // Une ligne contenant {telephone} n'est gardée que si la signature contient un numéro (sinon elle disparaît).
+  let texte = reste.join("\n").trim().replace("{salutation}", salutation);
+  if (texte.includes("{maquette}")) {
+    let lien: string | undefined;
+    for (const m of [...(envoye ? [envoye] : []), ...nos]) {
+      const t = m.body_text.match(/https:\/\/[a-z0-9.-]+\/m\/[a-z0-9]+(?:-[a-z0-9]+)*/i);
+      if (t) { lien = t[0]; break; }
+    }
+    if (!lien) {
+      const [w] = await sql<{ slug: string }[]>`
+        select slug from public.websites where prospect_id = ${p.id} and kind = 'demo' and slug is not null and status <> 'archive'
+        order by created_at desc limit 1`;
+      if (w) lien = `https://app.devanture-artisans.fr/m/${w.slug}`;
+    }
+    if (!lien) throw new Error("Lien de la maquette introuvable : rien n'est envoyé.");
+    texte = texte.replace("{maquette}", lien);
+  }
+  const numero = signature.match(/(?:\+33\s?|0)[1-9](?:[\s.]?\d{2}){4}/)?.[0];
+  texte = texte.split("\n").flatMap((l) => (l.includes("{telephone}") ? (numero ? [l.replace("{telephone}", numero)] : []) : [l])).join("\n");
+  console.log(numero ? "Numéro repris de la signature." : "Pas de numéro dans la signature : ligne du téléphone retirée.");
+  const corps = `${texte.replace(/\n{3,}/g, "\n\n")}\n${signature}`;
   const [deja] = await sql`select 1 from public.mailbox_messages where prospect_id = ${p.id} and direction = 'sortant' and body_text = ${corps}`;
   if (deja) {
     console.log("Cette réponse a déjà été préparée : rien de plus.");

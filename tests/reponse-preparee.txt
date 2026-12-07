@@ -1,9 +1,12 @@
-fait (envoyé le 2/12 vers 16 h 45)
-cible: stop
+envoyer
 {salutation}
 
-Vous avez raison, et je vous prie de m'excuser : vous avez été classée par erreur parmi les coachs sportifs.
+J'ai essayé de vous appeler jeudi au sujet de votre maquette, mais je n'ai pas réussi à vous joindre.
 
-C'est noté, vous ne recevrez plus aucun message de ma part, et la maquette a été retirée.
+Quand est-ce que je peux vous rappeler ? Je suis disponible en soirée, par exemple mardi ou mercredi vers 18 h. Dites-moi simplement ce qui vous arrange.
 
-Bonne fin de journée,
+Vous pouvez aussi me joindre au {telephone}.
+
+Votre maquette est toujours ici : {maquette}
+
+Bonne journée,
