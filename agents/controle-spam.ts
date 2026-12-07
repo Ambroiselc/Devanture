@@ -2,9 +2,9 @@
 // Contrôle anti-spam hebdomadaire (27/10) — l'équivalent automatique de mail-tester.com.
 //
 // Chaque lundi matin (workflow controle-spam.yml), sans rien envoyer à personne :
-//   1. reconstruit les deux derniers vrais e-mails de Valérie (un avec l'image de la maquette, un sans),
-//      exactement comme ils partent (texte + HTML + image, agents/lib/email-html.ts) ;
-//   2. les fait noter par SpamAssassin, le filtre utilisé par mail-tester (note sur 10 = 10 − points de spam) ;
+//   1. reconstruit le dernier vrai e-mail de Valérie, exactement comme il part (texte + HTML, agents/lib/email-html.ts).
+//      7/12 (demande de Broise) : plus de note « avec image », plus aucun e-mail ne part avec la capture de la maquette ;
+//   2. le fait noter par SpamAssassin, le filtre utilisé par mail-tester (note sur 10 = 10 − points de spam) ;
 //   3. vérifie les réglages du domaine : DMARC, signature DKIM de Resend, SPF ;
 //   4. cherche le domaine sur les listes noires publiques (Spamhaus DBL, SURBL).
 // Le résultat est une tâche « Contrôle anti-spam » (page Tâches) ; en cas de problème, elle est « échouée » et
@@ -29,22 +29,16 @@ const NOTE_MINIMALE = 8.5;
 interface Mail { id: string; subject: string; body: string; with_image: boolean | null; name: string; slug: string; website_id: string }
 
 /** Message au format brut (MIME), comme le reçoit un serveur de messagerie. */
-function mime(m: Mail, texte: string, html: string, image: Buffer | null, expediteur: string): string {
-  const b64 = (s: string | Buffer) => (typeof s === "string" ? Buffer.from(s, "utf8") : s).toString("base64").replace(/.{76}/g, "$&\r\n");
+function mime(m: Mail, texte: string, html: string, expediteur: string): string {
+  const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n");
   const objet = `=?UTF-8?B?${Buffer.from(m.subject, "utf8").toString("base64")}?=`;
   const alt = "alt-" + m.id.slice(0, 8);
-  const rel = "rel-" + m.id.slice(0, 8);
-  const partieAlt = [
+  const corps = [
     `Content-Type: multipart/alternative; boundary="${alt}"`, "",
     `--${alt}`, "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(texte),
     `--${alt}`, "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64(`<!doctype html><html><body>${html}</body></html>`),
     `--${alt}--`,
   ].join("\r\n");
-  const corps = image
-    ? [`Content-Type: multipart/related; boundary="${rel}"`, "", `--${rel}`, partieAlt, `--${rel}`,
-        "Content-Type: image/jpeg; name=\"maquettes.jpg\"", "Content-Transfer-Encoding: base64", "Content-ID: <maquette>",
-        "Content-Disposition: inline; filename=\"maquettes.jpg\"", "", b64(image), `--${rel}--`].join("\r\n")
-    : partieAlt;
   // En-têtes d'un e-mail réellement reçu : une ligne « Received » comme celle ajoutée par le serveur de Resend
   // (Amazon SES), et le destinataire entre chevrons. Sans eux, SpamAssassin compte des règles qui n'existent pas
   // sur les vrais e-mails (NO_RECEIVED, NO_RELAYS, TO_NO_BRKTS_HTML_IMG : 1er contrôle du 27/10).
@@ -108,29 +102,21 @@ try {
   const base = process.env.DEMO_BASE_URL?.replace(/\/+$/, "") || `https://app.${DOMAINE}/m`;
   const expediteur = process.env.EMAIL_FROM || `Ambroise de Devanture <ambroise@${DOMAINE_ENVOI}>`;
 
-  // 1-2. Les deux derniers e-mails partis : un avec image, un sans (à défaut, un e-mail validé).
+  // 1-2. Le dernier e-mail parti sans image (à défaut, un e-mail validé).
   const notes: string[] = [];
-  for (const avecImage of [true, false]) {
-    const [m] = await sql<Mail[]>`
-      select e.id, e.subject, e.body, e.with_image, p.name, w.slug, w.id as website_id
-      from public.emails e join public.prospects p on p.id = e.prospect_id join public.websites w on w.id = e.website_id
-      where e.status in ('envoye', 'repondu', 'valide') and w.slug is not null and coalesce(e.with_image, false) = ${avecImage}
-      order by (e.status <> 'valide') desc, e.sent_at desc nulls last, e.updated_at desc limit 1`;
-    if (!m) continue;
+  const [m] = await sql<Mail[]>`
+    select e.id, e.subject, e.body, e.with_image, p.name, w.slug, w.id as website_id
+    from public.emails e join public.prospects p on p.id = e.prospect_id join public.websites w on w.id = e.website_id
+    where e.status in ('envoye', 'repondu', 'valide') and w.slug is not null and coalesce(e.with_image, false) = false
+    order by (e.status <> 'valide') desc, e.sent_at desc nulls last, e.updated_at desc limit 1`;
+  if (m) {
     const lien = `${base}/${m.slug}`;
     const texte = remplacerSignature(m.body, r?.signature ?? "").replaceAll(LIEN_DEMO, lien);
-    let image: Buffer | null = null;
-    if (avecImage) {
-      const [c] = await sql<{ image: Buffer }[]>`select image from public.website_captures where website_id = ${m.website_id}
-        order by (style = 'duo') desc, (style = 'pro') desc limit 1`;
-      image = c ? Buffer.from(c.image) : null;
-    }
-    const sa = spamassassin(mime(m, texte, versHtml(texte, lien, Boolean(image)), image, expediteur));
+    const sa = spamassassin(mime(m, texte, versHtml(texte, lien, false), expediteur));
     const note = Math.round(Math.max(0, Math.min(10, 10 - sa.points)) * 10) / 10;
-    const cle = avecImage ? "avec_image" : "sans_image";
-    resultats[cle] = { note, points: sa.points, regles: sa.regles, email_id: m.id, prospect: m.name };
-    notes.push(`${note.toFixed(1).replace(".", ",")}/10 ${avecImage ? "avec image" : "sans image"}`);
-    if (note < NOTE_MINIMALE) problemes.push(`note ${note.toFixed(1).replace(".", ",")}/10 ${avecImage ? "avec" : "sans"} image (règles : ${sa.regles.join(", ")})`);
+    resultats.sans_image = { note, points: sa.points, regles: sa.regles, email_id: m.id, prospect: m.name };
+    notes.push(`${note.toFixed(1).replace(".", ",")}/10`);
+    if (note < NOTE_MINIMALE) problemes.push(`note ${note.toFixed(1).replace(".", ",")}/10 (règles : ${sa.regles.join(", ")})`);
   }
   if (notes.length === 0) problemes.push("aucun e-mail envoyé ou validé à tester");
 
