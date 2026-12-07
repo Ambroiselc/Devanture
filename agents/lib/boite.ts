@@ -49,6 +49,19 @@ export function demandeStop(sujet: string, texte: string): boolean {
 }
 
 /**
+ * 7/12 (demande de Broise : un photographe qui avait répondu « Non merci ! » était proposé à l'appel comme « chaud ») :
+ * refus clair et court, reconnu par le code, sans IA. Seulement un message court (≤ 300 caractères sans la citation),
+ * pour ne pas confondre avec « non merci pour le style sobre, je préfère l'autre ». Le texte de la relance
+ * (« répondez simplement « non merci » ») est dans la citation, donc ignoré.
+ */
+export function refusClair(texte: string): boolean {
+  const propre = sansCitation(texte).replace(/\s+/g, " ").trim();
+  if (!propre || propre.length > 300) return false;
+  return /(^|[^\p{L}])(non,? merci|pas int[ée]ress[ée]e?s?|ne (suis|sommes) pas int[ée]ress|(ne|n')?(m|nous)'?int[ée]resse(nt)? pas|ne donner(ai|ons) pas suite|j'ai d[ée]j[àa] (un|mon) site|nous avons d[ée]j[àa] (un|notre) site|pas besoin d'un site|pas besoin de site)/iu
+    .test(propre);
+}
+
+/**
  * Sujets sensibles : la réponse attend TOUJOURS Broise, même si l'IA la juge simple.
  * Prix, contrat, paiement, résiliation, litige, données personnelles, rendez-vous à fixer…
  */
