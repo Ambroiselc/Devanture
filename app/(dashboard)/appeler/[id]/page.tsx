@@ -566,9 +566,10 @@ export default async function FicheAppel({ params, searchParams }: {
     );
   }
   // 30/11 : quelqu'un qui a répondu par écrit ou qui est « intéressé » a demandé à parler : script « chaud » et échange e-mail.
-  const interesse = a.statut === "interesse" || a.aEcrit;
+  // 7/12 : sauf s'il a refusé (« Non merci ! ») : jamais de script « chaud » pour un refus.
+  const interesse = (a.statut === "interesse" || a.aEcrit) && !a.refus;
   let fil: MessageFil[] = [];
-  if (interesse) {
+  if (interesse || a.refus) {
     const { data } = await (await createClient()).from("mailbox_messages")
       .select("direction, from_name, body_text, summary, status, received_at, sent_at, created_at, category, auto_submitted")
       .eq("prospect_id", a.prospectId).order("created_at", { ascending: true }).limit(30);
@@ -586,16 +587,21 @@ export default async function FicheAppel({ params, searchParams }: {
       <Lien href="/appeler" className="text-sm text-shop hover:underline">← Tous les artisans à appeler</Lien>
       <PageHeader title={a.nom} description={[a.metier, a.ville].filter(Boolean).join(" · ")} />
       {notice && <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm">{notice}</p>}
+      {a.refus && (
+        <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm font-medium">
+          ⛔ Il a refusé (« pas intéressé » ou demande d&apos;arrêt) : ne l&apos;appelle pas. Votre échange est plus bas.
+        </p>
+      )}
 
       <Panel>
         <div className="space-y-3 px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-center gap-3">
-            {tel
+            {a.refus ? null : tel
               ? <a href={tel} className="tabular rounded-xl bg-shop px-5 py-3 text-lg font-semibold text-white hover:opacity-90 dark:text-[var(--paper)]">📞 Appeler le {telAffiche(a.telephone)}</a>
               : <span className="rounded-xl border border-line px-4 py-3 text-muted">Pas de numéro connu : écris-lui plutôt depuis la boîte mail.</span>}
-            {a.chaud && <Badge tone="warning">chaud</Badge>}
-            {a.statut === "interesse" && <Badge tone="success">intéressé</Badge>}
-            {a.statut === "refuse" && <Badge tone="muted">refusé</Badge>}
+            {a.chaud && !a.refus && <Badge tone="warning">chaud</Badge>}
+            {a.statut === "interesse" && !a.refus && <Badge tone="success">intéressé</Badge>}
+            {a.refus && <Badge tone="muted">a refusé</Badge>}
             {a.aEcrit && <Badge tone="info">a déjà écrit</Badge>}
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -624,7 +630,7 @@ export default async function FicheAppel({ params, searchParams }: {
 
       {interesse && <ChoixVersion version={version} />}
 
-      {interesse && <EchangeEmails fil={fil} />}
+      {(interesse || a.refus) && <EchangeEmails fil={fil} />}
 
       <Panel title="Avant d'appeler">
         <ul className="list-disc space-y-1 px-9 py-4 text-sm">

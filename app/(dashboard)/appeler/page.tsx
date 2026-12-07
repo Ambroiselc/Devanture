@@ -18,10 +18,10 @@ function Ligne({ a }: { a: AAppeler }) {
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2">
           <Lien href={`/appeler/${a.prospectId}`} className="font-semibold hover:underline">{a.nom}</Lien>
-          {a.chaud && !a.dernierAppel && <Badge tone="warning">chaud</Badge>}
+          {a.chaud && !a.dernierAppel && !a.refus && <Badge tone="warning">chaud</Badge>}
           {a.rouvertApresAppel && <Badge tone="success">a rouvert après ton appel</Badge>}
           {a.statut === "interesse" && <Badge tone="success">intéressé</Badge>}
-          {a.statut === "refuse" && <Badge tone="muted">refusé</Badge>}
+          {a.refus && <Badge tone="muted">a refusé</Badge>}
           {a.aEcrit && <Badge tone="info">a déjà écrit</Badge>}
         </p>
         <p className="text-sm text-muted">{[a.metier, a.ville].filter(Boolean).join(" · ")}</p>
@@ -30,13 +30,13 @@ function Ligne({ a }: { a: AAppeler }) {
         </p>
         {a.dernierAppel && <p className="mt-0.5 text-xs text-ink">{a.dernierAppel}</p>}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      {!a.refus && <div className="flex shrink-0 flex-wrap items-center gap-2">
         {tel
           ? <a href={tel} className="tabular rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-shop-soft">📞 {telAffiche(a.telephone)}</a>
           : <span className="text-sm text-muted">pas de numéro</span>}
         <Lien href={`/appeler/${a.prospectId}`}
           className="rounded-lg bg-shop px-3 py-2 text-sm font-semibold text-white hover:opacity-90 dark:text-[var(--paper)]">Script d&apos;appel</Lien>
-      </div>
+      </div>}
     </li>
   );
 }
@@ -54,11 +54,15 @@ export default async function AppelerPage() {
   // 24/11 (demande de Broise) : seulement ceux qu'on peut appeler (avec un numéro), et seulement les « chauds ».
   // 30/11 (demande de Broise : « je ne vais pas les appeler en vrai ») : plus aucun artisan, seulement les photographes
   // et les coachs. La fiche d'un artisan reste ouvrable par son lien.
-  const appelables = liste.filter((a) => telLien(a.telephone) && estIndependant(a.metier));
+  const avecNumero = liste.filter((a) => telLien(a.telephone) && estIndependant(a.metier));
+  // 7/12 (demande de Broise : un « Non merci ! » était proposé à l'appel) : ceux qui ont refusé ne sont plus jamais
+  // à appeler ni à rappeler ; ils restent visibles en bas, dans « Ont refusé ».
+  const refuses = avecNumero.filter((a) => a.refus);
+  const appelables = avecNumero.filter((a) => !a.refus);
   // 24/11 (demande de Broise) : pas ceux qui n'ont pas encore reçu leur relance (ils réapparaissent une fois relancés).
   // 30/11 : sauf ceux qui ont écrit ou sont « intéressés » (ex. Rémi) : ils n'ont jamais de relance mais attendent l'appel.
   const relance = (a: AAppeler) => a.envois.some((e) => e.type === "relance") || a.aEcrit || a.statut === "interesse";
-  const chaudsTous = appelables.filter((a) => (a.chaud || a.aEcrit || a.statut === "interesse") && !a.dernierAppel && a.statut !== "refuse");
+  const chaudsTous = appelables.filter((a) => (a.chaud || a.aEcrit || a.statut === "interesse") && !a.dernierAppel);
   const chauds = chaudsTous.filter(relance);
   const attendentRelance = chaudsTous.length - chauds.length;
   // 25/11 (demande de Broise) : « Messagerie » et « À rappeler » restent à appeler ; ceux qui ont rouvert leur maquette
@@ -67,7 +71,7 @@ export default async function AppelerPage() {
     .sort((a, b) => Number(b.rouvertApresAppel) - Number(a.rouvertApresAppel) || b.score - a.score);
   const rouverts = rappels.filter((a) => a.rouvertApresAppel);
   const aRappelerSeuls = rappels.filter((a) => !a.rouvertApresAppel);
-  const faits = appelables.filter((a) => (a.dernierAppel || a.statut === "refuse") && !rappels.includes(a));
+  const faits = appelables.filter((a) => a.dernierAppel && !rappels.includes(a));
 
   return (
     <div className="space-y-6">
@@ -96,6 +100,11 @@ export default async function AppelerPage() {
       {faits.length > 0 && (
         <Panel title={`Déjà appelés (${faits.length})`}>
           <ul className="divide-y divide-line">{faits.map((a) => <Ligne key={a.prospectId} a={a} />)}</ul>
+        </Panel>
+      )}
+      {refuses.length > 0 && (
+        <Panel title={`Ont refusé : ne pas appeler (${refuses.length})`}>
+          <ul className="divide-y divide-line">{refuses.map((a) => <Ligne key={a.prospectId} a={a} />)}</ul>
         </Panel>
       )}
     </div>

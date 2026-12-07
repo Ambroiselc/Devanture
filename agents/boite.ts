@@ -20,7 +20,7 @@ import { connecter, fermerTachesInterrompues, type Sql } from "./lib/db.ts";
 import { estIndependant } from "./lib/cible.ts";
 import { http, sleep, SIMULATION } from "./lib/http.ts";
 import {
-  adresseReponse, demandeStop, expediteurMachine, objetReponse, prospectDepuisAdresse, sansCitation, sujetsSensibles,
+  adresseReponse, demandeStop, expediteurMachine, refusClair, objetReponse, prospectDepuisAdresse, sansCitation, sujetsSensibles,
 } from "./lib/boite.ts";
 import { assemblerReponse, MODELE, traiterMessage, type Categorie } from "./lib/redaction-reponse.ts";
 import { phrasesTropLongues } from "./lib/style.ts";
@@ -284,12 +284,24 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
                 values (${taskId}, ${p?.campaign_id ?? null}, 'anthropic', 'api', ${t.coutEur},
                         ${`Boîte mail (${MODELE}) : ${nomAffiche}`}, ${SIMULATION})`;
 
+      // 7/12 : un refus clair (« Non merci ! ») reconnu par le code l'emporte sur le tri de l'IA. Si l'IA y voyait
+      // autre chose, Broise relit (la réponse attend), mais le prospect n'est plus proposé à l'appel ni relancé.
+      if (refusClair(m.body_text) && !["pas_interesse", "stop", "automatique", "spam"].includes(t.categorie)) {
+        t.aSignaler = [t.aSignaler, `Refus reconnu (« ${message.slice(0, 60)} ») alors que l'agente avait rangé le message en « ${t.categorie.replace("_", " ")} » : vérifie la réponse.`]
+          .filter(Boolean).join(" ");
+        t.categorie = "pas_interesse";
+      }
+
       // Effets sur le prospect.
       const humain = !["automatique", "spam"].includes(t.categorie);
       if (envoi && humain && envoi.status === "envoye") await sql`update public.emails set status = 'repondu' where id = ${envoi.id}`;
       if (p && ["interesse", "rendez_vous"].includes(t.categorie) && !["client", "refuse"].includes(p.status)) {
         await sql`update public.prospects set status = 'interesse' where id = ${p.id}`;
       }
+      // 7/12 : un refus (« pas intéressé ») ou un STOP passe la fiche en « refusé » TOUT DE SUITE : plus d'appel proposé,
+      // plus de relance, même si la réponse de politesse attend la relecture de Broise (photographes et coachs). L'adresse
+      // de la fiche passe en opposition une fois cette réponse partie, ou tout de suite s'il n'y a pas de réponse (plus bas).
+      if (p && ["pas_interesse", "stop"].includes(t.categorie)) await marquerRefus(sql, p.id, p.name, false);
       if (t.categorie === "stop" && m.from_email) {
         await sql`insert into public.opposition_list (email, business_name, reason, notes, is_demo)
                   values (${m.from_email}, ${p?.name ?? null}, 'desinscription', 'Demande reçue par e-mail (tri de l''agente).', ${SIMULATION})
@@ -304,6 +316,7 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
       if (!t.repondre || oppose || !m.from_email) {
         // Pas de réponse : « pas intéressé » sans réponse → liste d'opposition (refus) tout de suite.
         if (t.categorie === "pas_interesse" && m.from_email && !oppose) await opposerRefus(sql, m.from_email, p?.name ?? null);
+        if (t.categorie === "pas_interesse" && p) await marquerRefus(sql, p.id, p.name, true);
         const aRegarder = ["interesse", "rendez_vous", "question", "client", "autre"].includes(t.categorie) || Boolean(t.aSignaler);
         const statut = ["spam", "automatique"].includes(t.categorie) ? "ignore" : aRegarder ? "a_traiter" : "traite";
         await sql`update public.mailbox_messages set status = ${statut}, category = ${t.categorie}, summary = ${t.resume},
@@ -362,6 +375,21 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
       if (erreursDeSuite >= MAX_ERREURS_DE_SUITE) throw new Error(`${MAX_ERREURS_DE_SUITE} erreurs de suite : arrêt par sécurité.`);
     }
     await sql`update public.tasks set output = ${sql.json(bilan as never)} where id = ${taskId}`;
+  }
+}
+
+/** 7/12 : refus d'un prospect connu : fiche « refusé » (plus d'appel proposé, plus de relance), e-mails pas encore partis
+ *  annulés. L'adresse de la fiche ne passe en opposition qu'avec `opposer` : sinon la réponse de politesse, si elle
+ *  attend la relecture de Broise, serait bloquée à l'envoi (elle y passe juste après l'envoi). */
+async function marquerRefus(sql: Sql, id: string, nom: string | null, opposer: boolean): Promise<void> {
+  if (SIMULATION) return;
+  await sql`update public.prospects set status = 'refuse' where id = ${id} and status not in ('client', 'refuse')`;
+  await sql`update public.emails set status = 'annule' where prospect_id = ${id} and status in ('a_valider', 'valide')`;
+  if (opposer) {
+    await sql`insert into public.opposition_list (email, business_name, reason, notes, is_demo)
+              select lower(email), ${nom}, 'refus', 'A répondu ne pas être intéressé (boîte mail).', false
+              from public.prospects where id = ${id} and email is not null
+              on conflict do nothing`;
   }
 }
 
@@ -446,7 +474,10 @@ async function envoyer(sql: Sql, taskId: string): Promise<void> {
       const { id: providerId } = (await res.json()) as { id: string };
       await sql`update public.mailbox_messages set status = 'envoye', sent_at = now(), provider_id = ${providerId},
                 error_message = null where id = ${m.id}`;
-      if (m.category === "pas_interesse") await opposerRefus(sql, m.to_email, m.name);
+      if (m.category === "pas_interesse") {
+        await opposerRefus(sql, m.to_email, m.name);
+        if (m.prospect_id) await marquerRefus(sql, m.prospect_id, m.name, true); // 7/12 : aussi l'adresse de la fiche
+      }
       bilan.envoyes++;
       erreursDeSuite = 0;
       await journal(sql, taskId, "info", `${qui} : réponse envoyée.`);

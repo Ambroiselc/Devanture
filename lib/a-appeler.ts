@@ -37,8 +37,10 @@ export interface AAppeler {
   aRappeler: boolean;
   /** 25/11 : a rouvert sa maquette APRÈS le dernier appel (remonte en tête). */
   rouvertApresAppel: boolean;
-  /** L'artisan a déjà écrit (hors réponses automatiques). */
+  /** L'artisan a déjà écrit (hors réponses automatiques, refus et STOP). */
   aEcrit: boolean;
+  /** 7/12 : il a refusé (fiche « refusé », ou son dernier message est un « pas intéressé » / STOP) : ne pas l'appeler. */
+  refus: boolean;
   /** Prestations mises en avant sur sa maquette, et communes de sa zone. */
   services: string[];
   zone: string[];
@@ -128,15 +130,24 @@ export async function aAppeler(supabase: SupabaseClient, seul?: string): Promise
     emails.length
       ? supabase.from("opposition_list").select("email, domain").or(`email.in.(${emails.map((e) => `"${e}"`).join(",")}),domain.in.(${domaines.map((d) => `"${d}"`).join(",")})`)
       : Promise.resolve({ data: [] as { email: string | null; domain: string | null }[] }),
-    supabase.from("mailbox_messages").select("prospect_id").eq("direction", "entrant").eq("auto_submitted", false)
-      .in("prospect_id", prospects.map((p) => p.id)).or("category.is.null,category.not.in.(automatique,spam)").limit(500),
+    // 7/12 : la catégorie est lue aussi : un « Non merci ! » n'est pas une réponse qui rend le prospect « chaud ».
+    supabase.from("mailbox_messages").select("prospect_id, category, created_at").eq("direction", "entrant").eq("auto_submitted", false)
+      .in("prospect_id", prospects.map((p) => p.id)).or("category.is.null,category.not.in.(automatique,spam,chauffe)")
+      .order("created_at", { ascending: true }).limit(1000),
   ]);
   const opposes = new Set<string>();
   for (const o of (opp.data ?? []) as { email: string | null; domain: string | null }[]) {
     if (o.email) opposes.add(o.email);
     if (o.domain) opposes.add("@" + o.domain);
   }
-  const ontEcrit = new Set(((ecrits.data ?? []) as { prospect_id: string }[]).map((m) => m.prospect_id));
+  // Dernier message écrit par chaque prospect (ordre chronologique) : s'il refuse, il a refusé, même s'il avait écrit avant.
+  const REFUS = ["pas_interesse", "stop"];
+  const ontEcrit = new Set<string>();
+  const ontRefuse = new Set<string>();
+  for (const m of (ecrits.data ?? []) as { prospect_id: string; category: string | null }[]) {
+    if (m.category && REFUS.includes(m.category)) { ontRefuse.add(m.prospect_id); ontEcrit.delete(m.prospect_id); }
+    else { ontEcrit.add(m.prospect_id); ontRefuse.delete(m.prospect_id); }
+  }
 
   const res: AAppeler[] = [];
   for (const w of retenues) {
@@ -156,11 +167,13 @@ export async function aAppeler(supabase: SupabaseClient, seul?: string): Promise
       envois: d?.envois ?? [], emailId: d?.emailId ?? null,
       chaud: w.vues >= 2 || totalS >= 45,
       score: totalS + 40 * (w.vues - 1) + 3 * recence,
-      dernierAppel: dernierAppel(p.notes), aEcrit: ontEcrit.has(p.id),
+      dernierAppel: dernierAppel(p.notes),
+      refus: p.status === "refuse" || ontRefuse.has(p.id),
+      aEcrit: ontEcrit.has(p.id) && p.status !== "refuse" && !ontRefuse.has(p.id),
       ...(() => {
         const ligne = dernierAppel(p.notes);
         const quand = dateAppel(ligne);
-        const decide = p.status === "interesse" || p.status === "refuse" || p.status === "client";
+        const decide = p.status === "interesse" || p.status === "refuse" || p.status === "client" || ontRefuse.has(p.id);
         return {
           dateDernierAppel: quand,
           aRappeler: !!ligne && SANS_REPONSE.test(ligne) && !decide,
