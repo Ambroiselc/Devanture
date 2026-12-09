@@ -503,6 +503,7 @@ async function main() {
     // e-mails + 25 relances). Parmi les relances : photographes et coachs d'abord (fenêtre du 6e au 8e jour), puis les
     // artisans dans les places restantes (fenêtre de 30 jours). Au rattrapage de 17 h 30, plus de réserve : les places
     // que les premiers e-mails n'ont pas prises (stock vide) vont aux relances.
+    const rattrapageDuJour = heure >= 17.5;
     const premiers = ordre.length === 0 ? [] : await selection(false, Math.min(ordre.length, placesGroupe(false, null)));
     const premiersDuJour = groupes.filter((g) => !g.relance).reduce((t, g) => t + g.aujourdhui, 0);
     const resteDuJour = canaux.reduce((t, c) => t + Math.max(0, c.quota - c.aujourdhui), 0);
@@ -511,9 +512,16 @@ async function main() {
     const relancesIndep = placesRelances === 0 ? [] : await selection(true, Math.min(placesRelances, placesGroupe(true, true)), args.email ? undefined : "independants");
     const relancesArtisans = placesRelances === 0 || args.email ? [] : await selection(true, Math.min(placesRelances - relancesIndep.length, placesGroupe(true, false)), "artisans");
     const relancesVague = [...relancesIndep, ...relancesArtisans];
+    // 9/12 (Broise : « que 48 hier, c'est pas la première fois ») : au rattrapage de 17 h 30, les places du jour que
+    // personne n'a prises vont à des premiers e-mails EN PLUS des 25, pour arriver aux 50. Deux cas vus dans les journaux :
+    // le 4/12, il n'y avait que 23 relances dues ; le 8/12, 2 relances attendaient une boîte déjà pleine (une relance ne
+    // part que de la boîte de son premier e-mail) alors que l'autre boîte avait encore 2 places. Ces premiers e-mails
+    // « en plus » sont en fin de file : ils ne prennent que les places que les relances n'ont pas pu utiliser.
+    const enPlus = !rattrapageDuJour || args.email || essai || ordre.length === 0 ? [] : (await selection(false, premiers.length + ordre.length))
+      .filter((m) => !premiers.some((p) => p.id === m.id)).slice(0, ordre.length);
     // Les relances d'abord dans la file : elles ne peuvent partir que de la boîte de leur premier e-mail.
-    const liste = [...relancesVague, ...premiers];
-    await journal(sql, taskId, "info", `Vague : ${relancesIndep.length} relance(s) photographes/coachs, ${relancesArtisans.length} relance(s) d'artisans, ${premiers.length} premier(s) e-mail(s) (au plus ${PLAFOND_JOUR} par jour pour chacun ; ${reservePremiers} place(s) gardée(s) pour les premiers e-mails des vagues suivantes).`);
+    const liste = [...relancesVague, ...premiers, ...enPlus];
+    await journal(sql, taskId, "info", `Vague : ${relancesIndep.length} relance(s) photographes/coachs, ${relancesArtisans.length} relance(s) d'artisans, ${premiers.length} premier(s) e-mail(s) (au plus ${PLAFOND_JOUR} par jour pour chacun ; ${reservePremiers} place(s) gardée(s) pour les premiers e-mails des vagues suivantes)${enPlus.length ? ` ; rattrapage : jusqu'à ${enPlus.length} premier(s) e-mail(s) en plus pour les places restées libres` : ""}.`);
 
     let erreursDeSuite = 0;
     let n = 0;
