@@ -4,7 +4,7 @@
 // Même règle d'honnêteté que les maquettes d'artisans : aucune info inventée (pas de prix, d'avis, de diplôme,
 // d'ancienneté). Ce qu'on ne sait pas s'affiche « à compléter » ; les créneaux et les photos sont marqués « exemple ».
 // Ce fichier est lu par l'agent des maquettes ET par le tableau de bord ; il n'importe que ses modules (mises en page, cadrage, genre).
-import { renderCoach } from "./demo-coach.ts";
+import { enPhrase, renderCoach } from "./demo-coach.ts";
 import { renderPhotographe } from "./demo-photographe.ts";
 import { avecCadrage, estEnHauteur, repartir, secondePhoto } from "./cadrage.ts";
 import type { ReelIndependant } from "./site-reel.ts";
@@ -306,8 +306,8 @@ h2{font-size:clamp(32px,4vw,50px);margin-bottom:12px}
 .resa{display:grid;grid-template-columns:1fr minmax(0,420px);gap:clamp(28px,5vw,72px);align-items:center;background:var(--carte);color:var(--encre);border-block:1px solid var(--ligne)}
 .resa p{color:var(--doux);max-width:34em}
 .etapes{padding-left:22px;margin:18px 0 0;display:grid;gap:6px}
-.agenda{background:#fff;color:#1b1b1b;border-radius:18px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.16);border:1px solid var(--ligne)}
-.ag-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ag-tete span{font-size:12px;background:#eee;border-radius:99px;padding:3px 10px;color:#555}
+.agenda{background:#fff;color:#1b1b1b;border-radius:2px;padding:22px;box-shadow:none;border:1px solid var(--ligne)}
+.ag-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ag-tete span{font-size:12px;border:1px solid #ddd;padding:1px 8px;color:#666}
 .jours,.creneaux{display:grid;gap:8px;margin-bottom:12px}.jours{grid-template-columns:repeat(5,minmax(0,1fr))}.creneaux{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
 .jour,.cr{min-height:44px;border:1px solid #ddd;border-radius:10px;background:#fafafa;font:600 14px/1.1 "${pal.texte}",sans-serif;cursor:pointer;color:#222}
 .jour.on,.cr.on{background:var(--acc);border-color:var(--acc);color:var(--acct)}
@@ -316,7 +316,7 @@ h2{font-size:clamp(32px,4vw,50px);margin-bottom:12px}
 .apropos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(28px,5vw,64px);align-items:center}
 .apropos .portrait{margin:0;max-width:420px}.apropos .portrait div{aspect-ratio:4/5;border-radius:2px;overflow:hidden;background:var(--ligne)}
 .apropos .portrait figcaption{font-size:13px;color:var(--doux);margin-top:8px}
-.zone{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.zone span{border:1px solid var(--ligne);border-radius:99px;padding:5px 14px;font-size:14px;background:var(--carte)}
+.ou{color:var(--doux)}.zone{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.zone span{border:1px solid var(--ligne);border-radius:99px;padding:5px 14px;font-size:14px;background:var(--carte)}
 .contact{text-align:center}.contact .ctas{justify-content:center;margin-top:24px}
 footer{padding:28px max(5vw,16px);color:var(--doux);font-size:14px;border-top:1px solid var(--ligne);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:820px){nav{display:none}.resa,.apropos{grid-template-columns:1fr}
@@ -351,8 +351,7 @@ footer{padding:28px max(5vw,16px);color:var(--doux);font-size:14px;border-top:1p
 <section id="reserver" class="band resa">
   <div class="resa-txt">
     <h2>Réservez votre séance en ligne</h2>
-    <p>Vos clients choisissent la prestation et le jour qui leur conviennent, à toute heure, sans attendre votre rappel.</p>
-    <ol class="etapes"><li>Choisir la prestation</li><li>Choisir le créneau</li><li>Confirmer, c'est réservé</li></ol>
+    <p>Choisissez la prestation et la date qui vous conviennent. La confirmation arrive par e-mail, avec un rappel la veille.</p>
   </div>
   <div class="agenda" aria-label="Exemple de réservation en ligne">
     <div class="ag-tete"><b>${e(prestations[0]?.titre ?? "Séance")}</b><span>Exemple</span></div>
@@ -365,11 +364,11 @@ footer{padding:28px max(5vw,16px);color:var(--doux);font-size:14px;border-top:1p
 <section id="apropos" class="band apropos">
   <figure class="portrait"><div>${img(ph[ph.length - 1], 800, "Photo d'illustration")}</div><figcaption>Photo d'illustration : votre portrait prendra sa place.</figcaption></figure>
   <div><h2>À propos</h2><p>${e(c.apropos)}</p>
-  <div class="zone">${c.zone.map((z) => `<span>${e(z)}</span>`).join("")}</div></div>
+  <p class="ou">Séances à ${e(enPhrase(c.zone.length ? c.zone : [c.commune]))}.</p></div>
 </section>
 <!--contact-->
 <section id="contact" class="band contact" style="padding-top:0">
-  <h2>Parlons de votre projet</h2>
+  <h2>Écrivez-moi</h2>
   <p class="intro2" style="margin-inline:auto">Réservez directement en ligne, ou écrivez-moi pour une demande particulière.</p>
   <div class="ctas"><a class="btn" href="#reserver">${verbe}</a>${contact}</div>
 </section>
