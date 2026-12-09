@@ -152,10 +152,10 @@ export function versVraiSite(html: string, c: ContenuSiteIndependant): string {
     s = s.replace("Réservation</h3><p>En ligne, 24 h/24, avec un rappel la veille de la séance.", "Réservation</h3><p>En ligne, 24 h/24.");
   } else {
     s = remplacerSection(s, "reserver", "").html
-      .replace(/<a href="#reserver">Réserver<\/a>/g, "")
+      .replace(/<a href="#reserver">(Réserver|Demander une date)<\/a>/g, "")
       .replace(/<a href="#reserver"><b>3<\/b>Réserver<\/a>/g, `<a href="#contact"><b>3</b>Contact</a>`)
       .replace(/href="#reserver"/g, 'href="#contact"')
-      .replace(/>Réserver (une séance|un créneau)</g, ">Me contacter<")
+      .replace(/>(Réserver (une séance|un créneau)|Demander une date)</g, ">Me contacter<")
       .replace(/>Réserver( →)?</g, ">En parler$1<")
       .replace(/<div><b>24 h\/24<\/b><span>réservation en ligne<\/span><\/div>/, "")
       .replace("Réservation</h3><p>En ligne, 24 h/24, avec un rappel la veille de la séance.", "Contact</h3><p>Par téléphone, par e-mail ou par le formulaire en bas de page.");
