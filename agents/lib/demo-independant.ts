@@ -47,8 +47,7 @@ export const SPECIALITES: Record<MetierIndependant, Specialite[]> = {
 };
 
 /** Variante d'une maquette (27/11 après-midi, demandes de Broise) : p = palette / couleurs (0-3) et m = mise en page (0-3),
- *  inspirée de coachs connus (demo-coach.ts) ou de photographes connus (demo-photographe.ts ; m = 0 = la mise en page
- *  d'origine des photographes, que Broise aime).
+ *  dessinées dans demo-coach.ts et demo-photographe.ts (refaites le 9/12 pour ne plus faire « gabarit »).
  *  h, s, g : champs du matin du 27/11 (haut de page, prestations, galerie), abandonnés et ignorés. */
 export interface HabillageIndep { p: number; m?: number; h?: number; s?: number; g?: number }
 export const NB_VARIANTES_INDEP = { p: 4, m: 4 } as const;
@@ -150,7 +149,7 @@ const PALETTES_PHOTOGRAPHE: { fond: string; encre: string; doux: string; accent:
     titre: "EB Garamond", texte: "Albert Sans", url: "EB+Garamond:wght@500;600&family=Albert+Sans:wght@400;500;600" },
   { fond: "#F4F6F5", encre: "#1B2A2A", doux: "#5D6B6A", accent: "#2F5D56", accentTexte: "#FFFFFF", carte: "#FFFFFF", ligne: "#DCE3E1",
     titre: "Newsreader", texte: "Karla", url: "Newsreader:wght@500;600&family=Karla:wght@400;600" },
-  { fond: "#F3F0EB", encre: "#2A2522", doux: "#6E6660", accent: "#8C5A3C", accentTexte: "#FFFFFF", carte: "#FBF9F6", ligne: "#E3DCD3",
+  { fond: "#F3F0EB", encre: "#2A2522", doux: "#6E6660", accent: "#3F4A3A", accentTexte: "#FFFFFF", carte: "#FBF9F6", ligne: "#E3DCD3",
     titre: "Literata", texte: "Public Sans", url: "Literata:wght@500;600&family=Public+Sans:wght@400;600" },
   { fond: "#FFFFFF", encre: "#141414", doux: "#666666", accent: "#141414", accentTexte: "#FFFFFF", carte: "#F6F6F4", ligne: "#E6E6E3",
     titre: "Spectral", texte: "Onest", url: "Spectral:wght@500;600&family=Onest:wght@400;600" },
@@ -234,146 +233,8 @@ function renderIndependantSansCadrage(c: ContenuIndependant): string {
   }
 
   const pal = PALETTES_PHOTOGRAPHE[hab.p % PALETTES_PHOTOGRAPHE.length];
-  if (hab.m) return renderPhotographe({ c, spe, ph, reserveDuo, m: hab.m, couleurs: pal, jours, creneaux: ["10:00", "14:00", "16:30"] });
-  // Mise en page 0 « Classique » : celle d'avant le 27/11 (Broise l'aime), seules la palette et les photos changent.
-  const prestations = c.prestations.slice(0, 4);
-  const creneaux = ["10:00", "14:00", "16:30"];
-  const verbe = "Réserver une séance";
-  const annee = new Date().getFullYear();
-  // 27/11 : g0 occupe 2 rangées (case haute), g3 et g5 deux colonnes (cases larges) → photos du bon sens.
-  // Case large sans photo horizontale disponible (spécialité « portrait ») : deux photos en hauteur côte à côte.
-  const casesGalerie = repartir(ph.slice(1, 7), ["haute", "libre", "libre", "large", "libre", "large"]);
-  const galerie = casesGalerie.map((id, i) => {
-    const deux = i === 3 || i === 5 ? secondePhoto(id, casesGalerie, reserveDuo) : null;
-    return deux
-      ? `<figure class="g g${i} duo"><div>${img(id, 700, `Photo d'illustration ${i + 1}`)}</div><div>${img(deux, 700, `Photo d'illustration ${i + 1} bis`)}</div></figure>`
-      : `<figure class="g g${i}">${img(id, 900, `Photo d'illustration ${i + 1}`)}</figure>`;
-  }).join("");
-  const cartes = prestations.map((p) => `<article class="carte">
-    <h3>${e(p.titre)}</h3>
-    <p>${e(p.description)}</p>
-    <div class="bas"><span class="todo">Votre tarif</span><a href="#reserver" class="lien">Réserver →</a></div>
-  </article>`).join("");
-  const contact = [
-    c.telephone ? `<a class="btn" href="${telHref(c.telephone)}">Appeler · ${e(c.telephone)}</a>` : "",
-    c.email ? `<a class="btn ghost" href="mailto:${e(c.email)}">${e(c.email)}</a>` : "",
-  ].join("");
-
-  return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${e(c.nom)} · ${e(c.metier)} à ${e(c.commune)}</title>
-<meta name="description" content="${e(c.intro)}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=${pal.url}&display=swap" rel="stylesheet">
-<style>
-:root{--fond:${pal.fond};--encre:${pal.encre};--doux:${pal.doux};--acc:${pal.accent};--acct:${pal.accentTexte};--carte:${pal.carte};--ligne:${pal.ligne}}
-*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.6 "${pal.texte}",system-ui,sans-serif;overflow-x:clip}
-img{display:block;width:100%;height:100%;object-fit:cover}
-h1,h2,h3{font-family:"${pal.titre}",Georgia,serif;line-height:1.08;margin:0;text-wrap:balance;font-weight:600}
-a{color:inherit}
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(5vw,16px);
-  background:color-mix(in srgb,var(--fond) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--ligne)}
-.logo{font-family:"${pal.titre}",serif;font-size:22px;font-weight:700;text-decoration:none}
-nav{display:flex;gap:22px;flex-wrap:wrap}nav a{text-decoration:none;color:var(--doux);font-size:15px}nav a:hover{color:var(--encre)}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:2px;
-  background:var(--acc);color:var(--acct);text-decoration:none;border:1.5px solid var(--acc);font:600 16px/1 "${pal.texte}",sans-serif;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--encre);border-color:var(--encre)}
-.band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
-.sur{margin:0 0 14px;color:var(--doux);font-size:15px;letter-spacing:.04em}
-.lead{font-size:19px;color:var(--doux);max-width:34em;margin:18px 0 28px}
-.ctas{display:flex;gap:12px;flex-wrap:wrap}
-.hero-photo{position:relative;min-height:min(88vh,760px);display:grid;align-items:end}
-.hero-photo .hero-img{position:absolute;inset:0;background:#2a2622}.hero-photo .hero-img img{object-position:50% ${spe === "portrait" ? "25%" : "40%"}}
-.hero-photo .hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.62))}
-.hero-photo .hero-txt{position:relative;color:#fff;padding:clamp(28px,5vw,72px) max(5vw,16px);max-width:900px}
-.hero-photo h1{font-size:clamp(40px,6vw,76px)}.hero-photo .lead,.hero-photo .sur{color:rgba(255,255,255,.86)}
-.hero-photo .btn{background:#fff;color:#1e1b18;border-color:#fff}.hero-photo .btn.ghost{background:transparent;color:#fff;border-color:#fff}
-h2{font-size:clamp(32px,4vw,50px);margin-bottom:12px}
-.intro2{color:var(--doux);max-width:40em;margin:0 0 36px}
-.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px}
-.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:4px;padding:26px;display:flex;flex-direction:column;gap:10px}
-.carte h3{font-size:26px}.carte p{margin:0;color:var(--doux);flex:1}
-.bas{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;padding-top:14px;border-top:1px solid var(--ligne)}
-.todo{border:1.5px dashed var(--doux);border-radius:6px;padding:3px 10px;font-size:14px;color:var(--doux)}
-.lien{font-weight:600;text-decoration:none;color:var(--acc)}
-.galerie{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(160px,22vw,300px);gap:10px}
-.g{margin:0;overflow:hidden;background:var(--ligne);border-radius:2px}
-.g img{transition:transform .8s ease;object-position:50% 22%}.g:hover img{transform:scale(1.05)}
-.g0{grid-row:span 2}.g3,.g5{grid-column:span 2}
-.g.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:none}.g.duo>div{overflow:hidden;background:var(--ligne)}
-.legende{color:var(--doux);font-size:14px;margin-top:12px}
-.resa{display:grid;grid-template-columns:1fr minmax(0,420px);gap:clamp(28px,5vw,72px);align-items:center;background:var(--carte);color:var(--encre);border-block:1px solid var(--ligne)}
-.resa p{color:var(--doux);max-width:34em}
-.etapes{padding-left:22px;margin:18px 0 0;display:grid;gap:6px}
-.agenda{background:#fff;color:#1b1b1b;border-radius:2px;padding:22px;box-shadow:none;border:1px solid var(--ligne)}
-.ag-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ag-tete span{font-size:12px;border:1px solid #ddd;padding:1px 8px;color:#666}
-.jours,.creneaux{display:grid;gap:8px;margin-bottom:12px}.jours{grid-template-columns:repeat(5,minmax(0,1fr))}.creneaux{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
-.jour,.cr{min-height:44px;border:1px solid #ddd;border-radius:10px;background:#fafafa;font:600 14px/1.1 "${pal.texte}",sans-serif;cursor:pointer;color:#222}
-.jour.on,.cr.on{background:var(--acc);border-color:var(--acc);color:var(--acct)}
-.btn.plein{width:100%;margin-top:4px}
-.resa .agenda .note{font-size:13px;color:#777;margin:12px 0 0}
-.apropos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(28px,5vw,64px);align-items:center}
-.apropos .portrait{margin:0;max-width:420px}.apropos .portrait div{aspect-ratio:4/5;border-radius:2px;overflow:hidden;background:var(--ligne)}
-.apropos .portrait figcaption{font-size:13px;color:var(--doux);margin-top:8px}
-.ou{color:var(--doux)}.zone{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.zone span{border:1px solid var(--ligne);border-radius:99px;padding:5px 14px;font-size:14px;background:var(--carte)}
-.contact{text-align:center}.contact .ctas{justify-content:center;margin-top:24px}
-footer{padding:28px max(5vw,16px);color:var(--doux);font-size:14px;border-top:1px solid var(--ligne);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media(max-width:820px){nav{display:none}.resa,.apropos{grid-template-columns:1fr}
-  .galerie{grid-template-columns:repeat(2,minmax(0,1fr))}.g0,.g3,.g5{grid-row:auto;grid-column:auto}.galerie .g3{grid-column:1/-1}}
-@media(prefers-reduced-motion:no-preference){.hero-txt>*{animation:monte .8s cubic-bezier(.2,.7,.2,1) both}.hero-txt>*:nth-child(2){animation-delay:.1s}
-  .hero-txt>*:nth-child(3){animation-delay:.2s}.hero-txt>*:nth-child(4){animation-delay:.3s}@keyframes monte{from{opacity:0;transform:translateY(16px)}}}
-</style></head>
-<body>
-<header><a class="logo" href="#">${e(c.nom)}</a>
-<nav><a href="#prestations">Prestations</a><a href="#galerie">Portfolio</a><a href="#apropos">À propos</a><a href="#contact">Contact</a></nav>
-<a class="btn" href="#reserver">${verbe}</a></header>
-<!--principal-->
-<section class="hero hero-photo">
-  <div class="hero-img">${img(ph[0], 1800, `Photo d'illustration : ${c.metier}`)}</div>
-  <div class="hero-txt">
-    <p class="sur">${e(c.metier)} · ${e(c.commune)}</p>
-    <h1>${e(c.accroche)}</h1>
-    <p class="lead">${e(c.intro)}</p>
-    <div class="ctas"><a class="btn" href="#reserver">${verbe}</a><a class="btn ghost" href="#galerie">Voir des photos</a></div>
-  </div>
-</section>
-<section id="prestations" class="band">
-  <h2>Prestations</h2>
-  <p class="intro2">On prépare la séance ensemble, avant le jour J.</p>
-  <div class="cartes">${cartes}</div>
-</section>
-<section id="galerie" class="band" style="padding-top:0">
-  <h2>Portfolio</h2>
-  <div class="galerie">${galerie}</div>
-  <p class="legende">Photos d'illustration : vos propres photos prendront leur place.</p>
-</section>
-<section id="reserver" class="band resa">
-  <div class="resa-txt">
-    <h2>Réservez votre séance en ligne</h2>
-    <p>Choisissez la prestation et la date qui vous conviennent. La confirmation arrive par e-mail, avec un rappel la veille.</p>
-  </div>
-  <div class="agenda" aria-label="Exemple de réservation en ligne">
-    <div class="ag-tete"><b>${e(prestations[0]?.titre ?? "Séance")}</b><span>Exemple</span></div>
-    <div class="jours">${jours.map((j, i) => `<button type="button" class="jour${i === 1 ? " on" : ""}">${j}</button>`).join("")}</div>
-    <div class="creneaux">${creneaux.map((h, i) => `<button type="button" class="cr${i === 1 ? " on" : ""}">${h}</button>`).join("")}</div>
-    <button type="button" class="btn plein">Confirmer la réservation</button>
-    <p class="note">Créneaux d'exemple : vos vraies disponibilités s'afficheront ici.</p>
-  </div>
-</section>
-<section id="apropos" class="band apropos">
-  <figure class="portrait"><div>${img(ph[ph.length - 1], 800, "Photo d'illustration")}</div><figcaption>Photo d'illustration : votre portrait prendra sa place.</figcaption></figure>
-  <div><h2>À propos</h2><p>${e(c.apropos)}</p>
-  <p class="ou">Séances à ${e(enPhrase(c.zone.length ? c.zone : [c.commune]))}.</p></div>
-</section>
-<!--contact-->
-<section id="contact" class="band contact" style="padding-top:0">
-  <h2>Écrivez-moi</h2>
-  <p class="intro2" style="margin-inline:auto">Réservez directement en ligne, ou écrivez-moi pour une demande particulière.</p>
-  <div class="ctas"><a class="btn" href="#reserver">${verbe}</a>${contact}</div>
-</section>
-<footer><span>© ${annee} ${e(c.nom)} · ${e(c.metier)} à ${e(c.commune)}</span><span>Mentions légales</span></footer>
-</body></html>`;
+  // 9/12 (refus de Caroline, photographe) : les 4 mises en page, y compris l'ancienne « Classique », sont dans demo-photographe.ts.
+  return renderPhotographe({ c, spe, ph, reserveDuo, m: hab.m ?? 0, couleurs: pal, jours, creneaux: ["10:00", "14:00", "16:30"] });
 }
 
 /** 27/11 : exemple fictif d'un coach mental, pour voir les photos « mental » avec des textes qui vont avec. */

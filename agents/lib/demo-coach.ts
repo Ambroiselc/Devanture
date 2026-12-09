@@ -65,7 +65,7 @@ export function enPhrase(liste: string[]): string {
 }
 
 /** Planning d'exemple de la semaine : jours en colonnes, heures en lignes, quelques créneaux déjà pris. */
-function planning(titre: string, jours: string[], creneaux: string[]): string {
+export function planning(titre: string, jours: string[], creneaux: string[]): string {
   const pris = (r: number, c: number) => (r * 3 + c * 2) % 5 === 0;
   return `<div class="planning" aria-label="Exemple de planning de réservation">
     <div class="pl-tete"><b>${e(titre)}</b><span class="pl-ex">Exemple</span></div>
