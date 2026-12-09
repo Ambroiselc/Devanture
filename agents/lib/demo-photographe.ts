@@ -7,6 +7,7 @@
 //   3 « Carnet »  : Corbin Gurkin (feuille blanche encadrée posée sur un fond teinté, monogramme, accroche en italique,
 //                   repères « 1 · 2 · 3 », portrait en arche).
 // Les couleurs viennent de la palette choisie ; les polices vont avec la mise en page.
+import { enPhrase } from "./demo-coach.ts";
 import type { ContenuIndependant, Specialite } from "./demo-independant.ts";
 import { estEnHauteur, repartir, secondePhoto } from "./cadrage.ts";
 
@@ -74,10 +75,8 @@ export function renderPhotographe(d: DonneesPhotographe): string {
 
   const resa = `<section id="reserver" class="band resa">
   <div class="resa-txt">
-    <p class="sur">Réservation en ligne</p>
     <h2>Réservez votre séance en ligne</h2>
-    <p>Vos clients choisissent la prestation et le jour qui leur conviennent, à toute heure, sans attendre votre rappel.</p>
-    <ol class="etapes"><li>Choisir la prestation</li><li>Choisir le créneau</li><li>Confirmer, c'est réservé</li></ol>
+    <p>Choisissez la prestation et la date qui vous conviennent. La confirmation arrive par e-mail, avec un rappel la veille.</p>
   </div>
   <div class="agenda" aria-label="Exemple de réservation en ligne">
     <div class="ag-tete"><b>${e(prestations[0]?.titre ?? "Séance")}</b><span>Exemple</span></div>
@@ -87,10 +86,10 @@ export function renderPhotographe(d: DonneesPhotographe): string {
     <p class="note">Créneaux d'exemple : vos vraies disponibilités s'afficheront ici.</p>
   </div>
 </section>`;
-  const zone = `<div class="zone">${c.zone.map((z) => `<span>${e(z)}</span>`).join("")}</div>`;
+  const zone = `<p class="ou">Séances à ${e(enPhrase(c.zone.length ? c.zone : [c.commune]))}.</p>`;
   const apropos = `<section id="apropos" class="band apropos">
   <figure class="portrait"><div>${img(portrait, 800, "Photo d'illustration")}</div><figcaption>Photo d'illustration : votre portrait prendra sa place.</figcaption></figure>
-  <div><p class="sur">À propos</p><h2>${m === 2 ? "Derrière l'objectif" : "Qui suis-je ?"}</h2><p>${e(c.apropos)}</p>${zone}</div>
+  <div><h2>${m === 2 ? "Derrière l'objectif" : "Qui suis-je ?"}</h2><p>${e(c.apropos)}</p>${zone}</div>
 </section>`;
   const boutonsContact = [
     c.telephone ? `<a class="btn ghost" href="${telHref(c.telephone)}">Appeler · ${e(c.telephone)}</a>` : "",
@@ -98,8 +97,7 @@ export function renderPhotographe(d: DonneesPhotographe): string {
   ].join("");
   const contact = `<!--contact-->
 <section id="contact" class="band contact">
-  <p class="sur">Contact</p>
-  <h2>Parlons de votre projet</h2>
+  <h2>Écrivez-moi</h2>
   <p>Réservez directement en ligne, ou écrivez-moi pour une demande particulière.</p>
   <div class="ctas"><a class="btn" href="#reserver">${verbe}</a>${boutonsContact}</div>
 </section>`;
@@ -151,7 +149,7 @@ export function renderPhotographe(d: DonneesPhotographe): string {
   <div class="mosaique">${[ph[0], galerie[0], galerie[1], galerie[2]].map((id, i) => `<figure>${img(id, 700, `Photo d'illustration ${i + 1}`)}</figure>`).join("")}</div>
 </section>
 <div id="prestations">${prestations.map((x, i) => `<section class="band prest${i % 2 ? " sombre" : ""}">
-  <div class="p-txt"><p class="sur">Prestation ${String(i + 1).padStart(2, "0")}</p><h2>${e(x.titre)}</h2><p>${e(x.description)}</p>
+  <div class="p-txt"><h2>${e(x.titre)}</h2><p>${e(x.description)}</p>
     <div class="ctas"><a class="btn" href="#reserver">Réserver</a>${tarif}</div></div>
   ${enLargeur(x)
     ? `<div class="p-photos large"><figure>${img(horizontales[i % horizontales.length], 1400, "Photo d'illustration")}</figure></div>`
@@ -207,8 +205,8 @@ h2{font-size:clamp(32px,4vw,50px);margin-bottom:14px}
 .bas{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .resa{display:grid;grid-template-columns:1fr minmax(0,420px);gap:clamp(28px,5vw,72px);align-items:center;background:var(--carte);border-block:1px solid var(--ligne)}
 .resa p{color:var(--doux);max-width:34em}.etapes{padding-left:22px;margin:18px 0 0;display:grid;gap:6px}
-.agenda{background:#fff;color:#1b1b1b;border-radius:14px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.12);border:1px solid var(--ligne)}
-.ag-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ag-tete span{font-size:12px;background:#eee;border-radius:99px;padding:3px 10px;color:#555}
+.agenda{background:#fff;color:#1b1b1b;border-radius:2px;padding:22px;box-shadow:none;border:1px solid var(--ligne)}
+.ag-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ag-tete span{font-size:12px;border:1px solid #ddd;padding:1px 8px;color:#666}
 .jours,.creneaux{display:grid;gap:8px;margin-bottom:12px}.jours{grid-template-columns:repeat(5,minmax(0,1fr))}.creneaux{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
 .jour,.cr{min-height:44px;border:1px solid #ddd;border-radius:8px;background:#fafafa;font:500 14px/1.1 "${pol.texte}",sans-serif;cursor:pointer;color:#222}
 .jour.on,.cr.on{background:var(--acc);border-color:var(--acc);color:var(--acct)}
@@ -216,7 +214,7 @@ h2{font-size:clamp(32px,4vw,50px);margin-bottom:14px}
 .apropos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(28px,5vw,64px);align-items:center}
 .apropos .portrait{max-width:420px;background:none}.apropos .portrait div{aspect-ratio:4/5;overflow:hidden;background:var(--ligne)}
 .apropos .portrait figcaption{font-size:13px;color:var(--doux);margin-top:8px}
-.zone{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.zone span{border:1px solid var(--ligne);padding:5px 14px;font-size:14px;background:var(--carte)}
+.ou{color:var(--doux)}.zone{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.zone span{border:1px solid var(--ligne);padding:5px 14px;font-size:14px;background:var(--carte)}
 .contact{text-align:center}.contact p{color:var(--doux);max-width:36em;margin:0 auto}.contact .ctas{justify-content:center;margin-top:26px}
 footer{padding:28px max(5vw,16px);color:var(--doux);font-size:13px;border-top:1px solid var(--ligne);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(prefers-reduced-motion:no-preference){h1,.lead,.hero-txt>*{animation:monte .9s cubic-bezier(.2,.7,.2,1) both}.lead{animation-delay:.12s}@keyframes monte{from{opacity:0;transform:translateY(14px)}}}
