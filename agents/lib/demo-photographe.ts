@@ -108,7 +108,8 @@ export function renderPhotographe(d: DonneesPhotographe): string {
   let css = "";
   if (m === 0) {
     // « Journal » : colonne fixe à gauche, photos à leur format d'origine.
-    corps = `<header>
+    corps = `<div class="j-cadre">
+<header>
   <a class="logo" href="#">${e(c.nom)}</a>
   <p class="j-metier">${e(c.metier)} à ${e(c.commune)}</p>
   ${nav}
@@ -132,10 +133,13 @@ ${apropos("Qui je suis")}
 ${demande("Demander une date")}
 ${contact("Contact", "Une question, une idée de lieu, une date encore floue : écrivez-moi.")}
 ${pied}
-</main>`;
+</main>
+</div>`;
     css = `
 h1,h2,h3,.logo{font-family:"Spectral",Georgia,serif;font-weight:300;letter-spacing:-.005em}
-body{display:grid;grid-template-columns:minmax(220px,19vw) minmax(0,1fr)}
+/* 10/12 : la grille est sur .j-cadre et pas sur body : le bandeau « Ce site m'intéresse » de /m s'insère au début de body et prenait la 1re colonne (page vide). */
+.j-cadre{display:grid;grid-template-columns:minmax(220px,19vw) minmax(0,1fr)}
+body:has(#dv-interet) .j-cadre>header{top:64px;height:calc(100vh - 64px)}
 header{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:34px 28px;border-right:1px solid var(--ligne);background:var(--fond)}
 .logo{font-size:26px;line-height:1.1}
 .j-metier{margin:0 0 26px;color:var(--doux);font-size:14px}
@@ -156,15 +160,15 @@ h2{font-size:clamp(32px,3.2vw,46px);margin-bottom:26px}
 .j-liste{border-top:1px solid var(--encre)}
 .j-liste article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:8px 4vw;padding:20px 0;border-bottom:1px solid var(--ligne);align-items:baseline}
 .j-liste h3{font-size:25px}.j-liste p{margin:0;color:var(--doux)}
-@media(max-width:900px){body{display:block}header{position:sticky;height:auto;flex-direction:row;flex-wrap:wrap;align-items:baseline;padding:14px 16px;border-right:0;border-bottom:1px solid var(--ligne);z-index:20}
+@media(max-width:900px){.j-cadre{display:block}header{position:sticky;height:auto;flex-direction:row;flex-wrap:wrap;align-items:baseline;padding:14px 16px;border-right:0;border-bottom:1px solid var(--ligne);z-index:20}
   .j-metier{margin:0}.j-bas{display:none}.j-une,.band{padding-inline:16px}.j-texte{grid-template-columns:1fr}.j-texte .lien{grid-column:1}
   .j-photo{height:62vh}.j-liste article{grid-template-columns:1fr}}`;
   } else if (m === 1) {
     // « Plein cadre » : une grande photo, puis un texte en deux colonnes.
     const g = repartir(galerie, ["large", "haute", "haute", "large", "haute", "haute"]);
-    corps = `<header><a class="logo" href="#">${e(c.nom)}</a>${nav}</header>
+    corps = `<div class="pc-haut"><header><a class="logo" href="#">${e(c.nom)}</a>${nav}</header>
 <!--principal-->
-<section class="pc-une">${img(horizontale(ph[0]), 2200, `Photo d'illustration : ${c.metier}`)}</section>
+<section class="pc-une">${img(horizontale(ph[0]), 2200, `Photo d'illustration : ${c.metier}`)}</section></div>
 <section class="band pc-texte">
   <h1>${e(c.accroche)}</h1>
   <div><p>${e(c.intro)}</p><a class="lien" href="#reserver">${verbe}</a></div>
@@ -186,6 +190,7 @@ ${contact("Écrivez-moi", "Pour une question ou une idée, je vous réponds pers
 ${pied}`;
     css = `
 h1,h2,h3,.logo{font-family:"EB Garamond",Georgia,serif;font-weight:400}
+.pc-haut{position:relative}
 header{position:absolute;left:0;right:0;top:0;z-index:20;background:transparent;color:#fff}
 header.dv-ombre{box-shadow:none}
 .logo{font-size:22px}header nav a{color:rgba(255,255,255,.88)}header nav a:hover{color:#fff}
