@@ -2,6 +2,7 @@
 // 30/11 (demande de Broise : tableau de bord plus léger) : une campagne à la fois (la campagne en cours par défaut),
 // 100 prospects au plus (les plus récemment modifiés), comptes par statut faits par la base.
 import type { Metadata } from "next";
+import Lien from "@/components/lien";
 import { Badge, DemoTag, EmptyState, FilterTabs, PageHeader, Panel } from "@/components/ui";
 import { getCampagneEnCours, getData, getProspectsCampagne } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -104,7 +105,7 @@ export default async function ProspectsPage({ searchParams }: {
                   {list.map((p) => (
                     <tr key={p.id} className="align-top">
                       <td className="px-5 py-3">
-                        <p className="font-medium">{p.name}<DemoTag show={p.is_demo} /></p>
+                        <p className="font-medium"><Lien href={`/prospects/${p.id}`} className="hover:underline">{p.name}</Lien><DemoTag show={p.is_demo} /></p>
                         <p className="text-muted">
                           {p.category ?? "Catégorie inconnue"}
                           {!campagne && p.campaign_id && <> · {campaignName.get(p.campaign_id)}</>}
@@ -133,7 +134,7 @@ export default async function ProspectsPage({ searchParams }: {
                 <li key={p.id} className="space-y-2 px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-medium">{p.name}<DemoTag show={p.is_demo} /></p>
+                      <p className="font-medium"><Lien href={`/prospects/${p.id}`} className="hover:underline">{p.name}</Lien><DemoTag show={p.is_demo} /></p>
                       <p className="text-sm text-muted">{p.category} · {p.city}</p>
                     </div>
                     <Badge tone={prospectStatus[p.status].tone}>{prospectStatus[p.status].label}</Badge>
