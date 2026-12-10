@@ -361,7 +361,8 @@ export default async function BoitePage({ searchParams }: {
                 {prospectFil && (
                   <p className="text-sm text-muted">
                     {prospectFil.name} · {[prospectFil.category, prospectFil.city].filter(Boolean).join(" · ")}
-                    {" · "}<Link href="/prospects" className="text-shop hover:underline">fiche prospect</Link>
+                    {" · "}<Link href={`/prospects/${prospectFil.id}`} className="text-shop hover:underline">fiche prospect</Link>
+                    {prospectFil.current_website && <>{" · "}<a href={prospectFil.current_website} target="_blank" rel="noopener noreferrer" className="text-shop hover:underline">son site actuel ↗</a></>}
                   </p>
                 )}
               </header>
