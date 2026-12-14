@@ -1,0 +1,24 @@
+# Diagnostic des rebonds (14/12, agents/diag-rebonds.ts), lecture seule et sortie masquée. Lancé à la main (Actions → Run workflow).
+name: Diagnostic des rebonds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebonds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BOITES_ENVOI: ${{ secrets.BOITES_ENVOI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node agents/diag-rebonds.ts
