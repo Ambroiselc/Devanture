@@ -30,7 +30,7 @@ import { adresseReponse } from "./lib/boite.ts";
 import { versHtml } from "./lib/email-html.ts";
 import { JOURS_FIN_RELANCE_INDEPENDANTS, preparerRelances } from "./lib/relance.ts";
 import { relire as relireCoco, type BilanRelecture, renvois } from "./lib/coco.ts";
-import { quotaResend, rythmeBoite, rythmeDuJour, vagueDuMoment, VAGUES_PAR_JOUR, DEBUT_VAGUES, type Rythme, type Sante } from "./lib/rythme-envoi.ts";
+import { quotaResend, rythmeBoite, santeDuDomaine, rythmeDuJour, vagueDuMoment, VAGUES_PAR_JOUR, DEBUT_VAGUES, type Rythme, type Sante } from "./lib/rythme-envoi.ts";
 import { envoyerDepuis, expediteurPour, fermerTransports, lireBoites, releverBoites, type Boite } from "./lib/boites-envoi.ts";
 import { ajouterResume } from "./lib/sortie-publique.ts";
 import { humaniser } from "./lib/humain.ts";
@@ -388,9 +388,10 @@ async function main() {
     const stat = (c: string) => stats.find((s) => s.canal === c) ?? { premier: null, envoyes7j: 0, rebonds7j: 0, plaintes7j: 0, aujourdhui: 0, cette_vague: 0 };
     const sante = (s: ReturnType<typeof stat>): Sante => ({ envoyes7j: s.envoyes7j, rebonds7j: s.rebonds7j, plaintes7j: s.plaintes7j });
 
+    const santes = new Map(stats.map((s) => [s.canal, sante(s)]));
     const canaux: Canal[] = boites.map((b) => {
       const s = stat(b.adresse);
-      const rythme = rythmeBoite(s.premier ? new Date(s.premier) : null, maintenant, sante(s));
+      const rythme = rythmeBoite(s.premier ? new Date(s.premier) : null, maintenant, santeDuDomaine(b.adresse, santes));
       return { cle: b.adresse, boite: b, rythme, quota: rythme.quota, aujourdhui: s.aujourdhui, cetteVague: s.cette_vague, part: 0 };
     });
     if (cle) {
