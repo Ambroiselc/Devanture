@@ -5,6 +5,7 @@
 // • Ensuite, un palier de plus chaque DEMI-SEMAINE (le lundi et le jeudi, heure de Paris) SI les envois sont sains :
 //   10 → 15 → 20 → 30 → 40 → 50 (choisi par Broise le 27/10 ; avant : un palier par semaine, 10 → … → 35 → 50).
 // • Santé (7 derniers jours) : au moins un signalement de spam, ou plus de 3 % de rebonds → rythme divisé par deux.
+//   Pour les boîtes, comptée sur toutes les boîtes du même domaine (santeDuDomaine, 14/12).
 
 export const PALIERS = [10, 15, 20, 30, 40, 50];
 export const VAGUES_PAR_JOUR = 4;
@@ -72,6 +73,23 @@ export function rythmeBoite(premierEnvoi: Date | null, maintenant: Date, sante: 
     return { semaine, palier, quota: Math.max(2, Math.floor(palier / 2)), ralenti: true, raison };
   }
   return { semaine, palier, quota: palier, ralenti: false, raison: "Envois sains" };
+}
+
+/**
+ * 14/12 (choix de Broise) : la santé d'une boîte se juge sur TOUTES les boîtes de son domaine d'envoi (ex. les deux
+ * boîtes de devanture-sites.fr), car Gmail et les autres messageries notent surtout la réputation du domaine. Avant,
+ * chaque boîte était jugée seule : avec ~125 envois par semaine, un seul rebond la faisait passer de 2,4 % à 3,2 %.
+ * « resend » reste à part.
+ */
+export function santeDuDomaine(cle: string, parCanal: Map<string, Sante>): Sante {
+  if (cle === "resend" || !cle.includes("@")) return parCanal.get(cle) ?? { envoyes7j: 0, rebonds7j: 0, plaintes7j: 0 };
+  const domaine = cle.split("@")[1];
+  const t: Sante = { envoyes7j: 0, rebonds7j: 0, plaintes7j: 0 };
+  for (const [c, s] of parCanal) {
+    if (c === "resend" || c.split("@")[1] !== domaine) continue;
+    t.envoyes7j += s.envoyes7j; t.rebonds7j += s.rebonds7j; t.plaintes7j += s.plaintes7j;
+  }
+  return t;
 }
 
 /** Quota de Resend pour la prospection : zéro dès qu'il y a une boîte (nbBoites > 0), sinon au plus RESEND_MAX. */

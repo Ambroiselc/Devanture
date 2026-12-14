@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import Link from "@/components/lien";
 import { launchValerie, reviewEmail, saveValerieSettings, unvalidateEmail, validateAllExcept } from "../../valerie-actions";
 import { VARIANTES } from "@/agents/lib/variantes-email";
-import { PALIERS_BOITE, quotaResend, RESEND_MAX, rythmeBoite, rythmeDuJour, type Rythme } from "@/agents/lib/rythme-envoi";
+import { PALIERS_BOITE, quotaResend, RESEND_MAX, rythmeBoite, rythmeDuJour, santeDuDomaine, type Rythme } from "@/agents/lib/rythme-envoi";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge, DemoTag, EmptyState, PageHeader, Panel } from "@/components/ui";
 import { getData, getValerieSettings } from "@/lib/data";
@@ -188,6 +188,12 @@ export default async function ValeriePage({ searchParams }: {
       .gte("sent_at", new Date(now - 7 * 86_400_000).toISOString()).limit(5000);
     const recents = (recentsDb ?? []) as { sender: string | null; delivery_status: string | null; sent_at: string }[];
     const cles = [...new Set(recents.map((e) => e.sender ?? "resend"))].sort((a, b) => (a === "resend" ? 1 : b === "resend" ? -1 : a.localeCompare(b)));
+    // 14/12 : santé jugée sur toutes les boîtes du même domaine (santeDuDomaine), comme l'agent d'envoi.
+    const santes = new Map(cles.map((cle) => {
+      const siens = recents.filter((e) => (e.sender ?? "resend") === cle);
+      return [cle, { envoyes7j: siens.length, rebonds7j: siens.filter((e) => e.delivery_status === "bounced").length,
+        plaintes7j: siens.filter((e) => e.delivery_status === "complained").length }];
+    }));
     for (const cle of cles) {
       const requete = supabase.from("emails").select("sent_at").not("sent_at", "is", null).order("sent_at").limit(1);
       const { data: p } = await (cle === "resend" ? requete.or("sender.is.null,sender.eq.resend") : requete.eq("sender", cle));
@@ -200,7 +206,7 @@ export default async function ValeriePage({ searchParams }: {
       };
       const rythme = cle === "resend"
         ? rythmeDuJour(premierCanal, new Date(now), sante, settings.send_max_per_day ?? 50)
-        : rythmeBoite(premierCanal, new Date(now), sante);
+        : rythmeBoite(premierCanal, new Date(now), santeDuDomaine(cle, santes));
       canaux.push({ cle, rythme, aujourdhui: siens.filter((e) => parisDay(new Date(e.sent_at)) === parisDay(new Date(now))).length, ...sante });
     }
     const resend = canaux.find((c) => c.cle === "resend");
@@ -362,7 +368,7 @@ export default async function ValeriePage({ searchParams }: {
             )}
             <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
               4 vagues par jour ouvré (vers 9 h, 11 h, 14 h et 16 h). Chaque boîte de prospection monte de {PALIERS_BOITE.join(" → ")} e-mails par jour,
-              un palier chaque lundi et chaque jeudi si tout va bien ; divisé par deux au premier signalement de spam ou au-delà de 3 % de rebonds.
+              un palier chaque lundi et chaque jeudi si tout va bien ; divisé par deux au premier signalement de spam ou au-delà de 3 % de rebonds (comptés sur toutes les boîtes du même domaine).
               Resend ne sert plus à la prospection dès qu&apos;une boîte existe (seulement aux réponses d&apos;Inès) ; sans boîte, il envoie au plus {RESEND_MAX} par jour.
               Une boîte apparaît ici après son premier envoi.
             </p>
