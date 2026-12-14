@@ -87,6 +87,16 @@ export function expediteurPour(emailFrom: string | undefined, adresse: string): 
 const adresses = (a: AddressObject | AddressObject[] | undefined) =>
   (Array.isArray(a) ? a : a ? [a] : []).flatMap((x) => x.value.map((v) => v.address?.toLowerCase()).filter(Boolean) as string[]);
 
+/**
+ * 14/12 : un avis de non-remise peut n'être qu'un RETARD (« Delivery Status Notification (Delay) », Action: delayed) :
+ * le serveur réessaie encore et l'e-mail arrive souvent. Ce n'est pas un rebond : on ne le compte pas et on ne met pas
+ * l'adresse en opposition. Si l'échec devient définitif, un second avis (« Failure », Action: failed) arrive ensuite.
+ */
+export function avisDeRetard(sujet: string, brut: string): boolean {
+  if (/^Action:\s*failed/im.test(brut)) return false;
+  return /^Action:\s*delayed/im.test(brut) || /\(delay\)|delivery delayed|delayed mail|remise (différée|retardée)|message retardé/i.test(sujet);
+}
+
 export interface Releve { boites: number; rebonds: number; recus: number; erreurs: string[] }
 
 /** Lit les messages non lus de chaque boîte (voir en tête du fichier). Ne s'arrête jamais sur une boîte en panne. */
@@ -111,7 +121,7 @@ export async function releverBoites(sql: Sql, boites: Boite[]): Promise<Releve> 
               ? (String(mail.text ?? "").match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? []).map((x) => x.toLowerCase()).find((x) => x !== b.adresse && !/mailer-daemon|postmaster|google/.test(x)) ?? ""
               : "");
           if (/mailer-daemon|postmaster/.test(de) || mail.headers.has("x-failed-recipients")) {
-            if (echec) {
+            if (echec && !avisDeRetard(sujet, msg.source.toString("utf8"))) {
               const [e] = await sql<{ id: string; name: string }[]>`
                 select e.id, p.name from public.emails e join public.prospects p on p.id = e.prospect_id
                 where lower(p.email) = ${echec} and e.sent_at is not null order by e.sent_at desc limit 1`;
