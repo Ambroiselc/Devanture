@@ -36,18 +36,19 @@ try {
   for (const s of parStatut) console.log(`   ${s.canal} · statut=${s.status} · remise=${s.delivery} · ${s.n}`);
 
   console.log("\n## 2. E-mails marqués « bounced » depuis 21 jours");
-  const rebonds = await sql<{ id: string; sent_at: Date; checked: Date | null; canal: string; relance: boolean; email: string; current_website: string | null;
+  const rebonds = await sql<{ id: string; sent_at: Date; checked: Date | null; canal: string; relance: boolean; email: string | null; current_website: string | null;
     source: string | null; category: string | null; pstatus: string; autres: number; premier_bounced: boolean | null; email_source: string | null; created_at: Date }[]>`
     select e.id, e.sent_at, e.delivery_checked_at checked, coalesce(e.sender, 'resend') canal, e.relance_de is not null relance,
-           lower(p.email) email, p.current_website, p.source, p.category, p.status pstatus, p.email_source, p.created_at,
+           lower(coalesce(p.email, (select o.email from public.opposition_list o where o.business_name = p.name and o.reason = 'adresse_invalide' order by o.created_at desc limit 1))) email, p.current_website, p.source, p.category, p.status pstatus, p.email_source, p.created_at,
            (select count(*) from public.emails x where x.prospect_id = e.prospect_id and x.sent_at is not null and x.id <> e.id)::int autres,
            (select o.delivery_status = 'bounced' from public.emails o where o.id = e.relance_de) premier_bounced
     from public.emails e join public.prospects p on p.id = e.prospect_id
     where e.delivery_status = 'bounced' and e.sent_at > now() - interval '21 days' order by e.sent_at`;
   const placeholders = /^(exemple|example|test|votre|your|nom|name|email|e-mail|mail|user|xxx|prenom|contact\.?exemple)\b/;
   for (const r of rebonds) {
-    const [local, domaine] = r.email.split("@");
+    const [local, domaine] = (r.email ?? "?@?").split("@");
     const site = hote(r.current_website);
+    if (!r.email) { console.log(`${r.id.slice(0, 8)} | ${r.sent_at.toISOString().slice(0, 16)} | adresse effacée, introuvable`); continue; }
     const flags = [
       typeDomaine(domaine),
       domaine === site || site.endsWith(`.${domaine}`) ? "même domaine que le site" : WEBMAILS.test(domaine) ? "" : "domaine ≠ site",
