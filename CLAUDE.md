@@ -318,6 +318,14 @@
   « refusé » dès le tri (`marquerRefus`, avant la relecture de la réponse), l'adresse de la FICHE en opposition une fois la
   réponse partie ; refus clair reconnu par le code (`refusClair`, agents/lib/boite.ts, tests `node agents/test-refus.ts`).
   Rattrapage : `agents/refus-a-corriger.ts` (« refus » / « refus appliquer » en 1re ligne de tests/compteur.txt ; 4 fiches corrigées le 7/12).
+- Intéressés par e-mail (15/12, demande de Broise : un photographe qui demandait par e-mail à être appelé n'était ni dans le
+  bandeau jaune ni dans /appeler, et la page Inès le disait « pas dans les prospects ») : Inès ajoute chaque réponse
+  « intéressé » / « rendez-vous » d'un prospect connu à `maquette_interets` (« Par e-mail : … », numéro de la fiche, déjà
+  notifiée ; `signalerInteret` + rattrapage 14 jours `rattraperInterets` dans agents/boite.ts) ; `aAppeler` lit toujours les
+  prospects « interesse » même sans maquette ouverte, et la fiche /appeler/<id> s'ouvre sans ouverture ; page Inès : prospects
+  hors des 500 récents lus par `getProspectsParIds`. Copie Gmail des boîtes d'envoi : chaque vrai message relevé par IMAP
+  (`releverBoites`) part en copie par Resend (alertes@, objet « Copie : … », `PREFIXE_COPIE`) vers ALERTE_A (sinon
+  ambroise@devanture-artisans.fr → Gmail) ; Inès range cette copie en « ignoré » (l'original est dans Reçus).
 - Nouvelle cible (26/11, décision de Broise après 504 artisans et 0 intéressé) : photographes et coachs sportifs (`agents/lib/cible.ts`,
   `CIBLE = "independants"`). Loïc automatique → `agents/prospection-independants.ts` (recherche Google « par lot » : Text Search
   avec site, avis, téléphone, 1 requête = 20 fiches, plafond 950/mois ; communes ≥ 8 000 hab. du 59, 62, 80, 02, 60 ; UNE seule campagne « Photographes et coachs » (26/11, demande de Broise), couples métier + commune déjà

@@ -7,7 +7,7 @@ import { launchBoite, markHandled, reviewReply, saveBoiteSettings, writeReply } 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { LiensPaiement } from "@/components/liens-paiement";
 import { Badge, DemoTag, EmptyState, PageHeader, Panel } from "@/components/ui";
-import { getBoiteSettings, getData, getMailbox } from "@/lib/data";
+import { getBoiteSettings, getData, getMailbox, getProspectsParIds } from "@/lib/data";
 import { formatDate, formatDuration, formatNumber, mailCategory, taskStatus, type Tone } from "@/lib/format";
 import { sansCitation } from "@/lib/mail";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -149,6 +149,10 @@ export default async function InesPage({ searchParams }: {
   const nom = settings.display_name;
   const signature = settings.signature?.trim() || "Ambroise Le Clerc\nDevanture";
   const prospectById = new Map(prospects.map((p) => [p.id, p]));
+  // 15/12 : les prospects contactés il y a longtemps ne sont pas dans les 500 plus récents : lus à part.
+  for (const p of await getProspectsParIds(messages.map((m) => m.prospect_id ?? "").filter((id) => id && !prospectById.has(id)))) {
+    prospectById.set(p.id, p);
+  }
   const byId = new Map(messages.map((m) => [m.id, m]));
 
   const runs = tasks.filter((t) => t.agent === "boite")

@@ -307,6 +307,20 @@ export async function getNomsProspects(ids: string[]): Promise<Map<string, { nam
 }
 
 /**
+ * 15/12 (demande de Broise : une réponse d'un photographe contacté le 9/12 s'affichait « pas dans les prospects » sur la
+ * page Inès) : les fiches complètes des prospects absents des 500 plus récents, par paquets de 100 identifiants.
+ */
+export async function getProspectsParIds(ids: string[]): Promise<DashboardData["prospects"]> {
+  const uniques = [...new Set(ids.filter(Boolean))];
+  if (!isSupabaseConfigured || !uniques.length) return [];
+  const supabase = await createClient();
+  const paquets: string[][] = [];
+  for (let i = 0; i < uniques.length; i += 100) paquets.push(uniques.slice(i, i + 100));
+  const reponses = await Promise.all(paquets.map((p) => supabase.from("prospects").select("*").in("id", p)));
+  return reponses.flatMap((r) => (r.data ?? []) as DashboardData["prospects"]);
+}
+
+/**
  * 25/11 : les e-mails de prospection PARTIS, les plus récents d'abord (par date d'envoi).
  * getData("emails") lit les 500 derniers e-mails CRÉÉS : avec plus de 1 000 e-mails validés en attente, les e-mails
  * envoyés aujourd'hui mais rédigés il y a plusieurs jours (Valérie envoie les mieux notés d'abord) n'y étaient pas,

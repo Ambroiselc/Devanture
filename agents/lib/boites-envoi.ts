@@ -15,7 +15,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject } from "mailparser";
 import type { Sql } from "./db.ts";
-import { SIMULATION } from "./http.ts";
+import { http, SIMULATION } from "./http.ts";
 
 export interface Boite {
   adresse: string;
@@ -97,6 +97,47 @@ export function avisDeRetard(sujet: string, brut: string): boolean {
   return /^Action:\s*delayed/im.test(brut) || /\(delay\)|delivery delayed|delayed mail|remise (différée|retardée)|message retardé/i.test(sujet);
 }
 
+/** Objet des copies envoyées à Gmail : Inès les reconnaît (expéditeur alertes@, objet « Copie : ») et les range à part. */
+export const PREFIXE_COPIE = "Copie : ";
+
+/**
+ * Copie d'un message reçu dans une boîte d'envoi, par Resend (expéditeur alertes@ du domaine d'EMAIL_FROM), vers ALERTE_A
+ * (par défaut ambroise@devanture-artisans.fr, qui part dans Gmail). Renvoie un message d'erreur, ou null si c'est parti.
+ */
+async function copierVersGmail(c: { boite: string; de: string; nom: string | null; sujet: string; texte: string; date: Date; pieces: number }): Promise<string | null> {
+  const cle = process.env.RESEND_API_KEY;
+  const domaine = /@([a-z0-9.-]+)>?\s*$/i.exec(process.env.EMAIL_FROM ?? "")?.[1]?.toLowerCase();
+  if (!cle || !domaine) return "copie Gmail impossible (RESEND_API_KEY / EMAIL_FROM manquant)";
+  const dest = process.env.ALERTE_A?.trim() || "ambroise@devanture-artisans.fr";
+  const quand = c.date.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "short" });
+  const texte = [
+    `Message reçu dans la boîte d'envoi ${c.boite}, le ${quand}.`,
+    `De : ${c.nom ? `${c.nom} <${c.de}>` : c.de}`,
+    `Objet : ${c.sujet}`,
+    ...(c.pieces ? [`Pièce(s) jointe(s) : ${c.pieces} (dans la boîte ${c.boite})`] : []),
+    "",
+    "Pour lui répondre dans le fil de son e-mail de prospection : boîte mail du tableau de bord, https://app.devanture-artisans.fr/boite",
+    "",
+    "----------",
+    c.texte.slice(0, 50_000),
+  ].join("\n");
+  try {
+    const res = await http("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: `Devanture (copie) <alertes@${domaine}>`,
+        to: [dest],
+        subject: `${PREFIXE_COPIE}${c.nom || c.de} : ${c.sujet || "(sans objet)"}`.slice(0, 300),
+        text: texte,
+      }),
+    }, 20_000);
+    return res.ok ? null : `copie Gmail non envoyée (${res.status})`;
+  } catch (err) {
+    return `copie Gmail non envoyée (${(err as Error).message})`;
+  }
+}
+
 export interface Releve { boites: number; rebonds: number; recus: number; erreurs: string[] }
 
 /** Lit les messages non lus de chaque boîte (voir en tête du fichier). Ne s'arrête jamais sur une boîte en panne. */
@@ -140,7 +181,7 @@ export async function releverBoites(sql: Sql, boites: Boite[]): Promise<Releve> 
               .find((x) => /\+p-[0-9a-f-]{36}@/.test(x));
             const auto = /^(auto|r[ée]ponse automatique|automatic reply|absence|out of office|absent)/i.test(sujet.trim())
               || (String(mail.headers.get("auto-submitted") ?? "no").toLowerCase() !== "no");
-            await sql`
+            const ajoute = await sql`
               insert into public.mailbox_messages (direction, status, from_email, from_name, to_email, subject, body_text, body_html,
                 message_id, in_reply_to, references_ids, attachments, auto_submitted, received_at)
               values ('entrant', 'nouveau', ${de || null}, ${(Array.isArray(mail.from) ? mail.from[0] : mail.from)?.value[0]?.name || null},
@@ -149,8 +190,16 @@ export async function releverBoites(sql: Sql, boites: Boite[]): Promise<Releve> 
                 ${mail.inReplyTo ?? null}, ${Array.isArray(mail.references) ? mail.references.join(" ") : mail.references ?? null},
                 ${sql.json((mail.attachments ?? []).map((a) => ({ nom: a.filename ?? "sans nom", type: a.contentType, taille: a.size })))},
                 ${auto}, ${(mail.date ?? new Date()).toISOString()})
-              on conflict (message_id) where direction = 'entrant' and message_id is not null do nothing`;
+              on conflict (message_id) where direction = 'entrant' and message_id is not null do nothing returning id`;
             r.recus++;
+            // 15/12 (demande de Broise : la réponse d'un photographe arrivée dans une boîte d'envoi n'était pas dans
+            // son Gmail) : seuls les e-mails reçus sur devanture-artisans.fr avaient une copie Gmail (Worker boite-mail).
+            // Une copie de chaque vrai message reçu ici part donc vers la même adresse que les alertes.
+            if (ajoute.length && !auto) {
+              const copie = await copierVersGmail({ boite: b.adresse, de, nom: (Array.isArray(mail.from) ? mail.from[0] : mail.from)?.value[0]?.name || null,
+                sujet, texte: String(mail.text ?? ""), date: mail.date ?? new Date(), pieces: (mail.attachments ?? []).length });
+              if (copie) r.erreurs.push(copie);
+            }
           }
           await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
         }

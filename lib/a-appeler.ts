@@ -20,7 +20,7 @@ export interface AAppeler {
   notes: string | null;
   vues: number;
   premiere: string | null;
-  derniere: string;
+  derniere: string | null;
   visites: VisiteMaquette[];
   totalS: number;
   envois: Envoi[];
@@ -94,7 +94,7 @@ export function lignesAppel(notes: string | null): string[] {
 }
 
 type Ligne = {
-  id: string; slug: string | null; vues: number; premiere_vue: string | null; derniere_vue: string; content: unknown;
+  id: string; slug: string | null; vues: number; premiere_vue: string | null; derniere_vue: string | null; content: unknown;
   prospects: unknown;
 };
 type P = { id: string; name: string; city: string | null; phone: string | null; email: string | null; category: string | null;
@@ -102,14 +102,21 @@ type P = { id: string; name: string; city: string | null; phone: string | null; 
 
 /** Les artisans qui ont ouvert leur maquette (100 au plus), triés du plus chaud au plus froid. `seul` = un seul prospect. */
 export async function aAppeler(supabase: SupabaseClient, seul?: string): Promise<AAppeler[]> {
-  let q = supabase.from("websites")
-    .select("id, slug, vues, premiere_vue, derniere_vue, content, prospects!inner(id, name, city, phone, email, category, status, notes, current_website)")
-    .eq("kind", "demo").gt("vues", 0).eq("is_demo", false).neq("status", "archive")
-    .order("derniere_vue", { ascending: false }).limit(100);
-  if (seul) q = q.eq("prospect_id", seul);
-  const { data, error } = await q;
+  const colonnes = "id, slug, vues, premiere_vue, derniere_vue, content, prospects!inner(id, name, city, phone, email, category, status, notes, current_website)";
+  let q = supabase.from("websites").select(colonnes).eq("kind", "demo").eq("is_demo", false).neq("status", "archive")
+    .order("derniere_vue", { ascending: false, nullsFirst: false }).limit(100);
+  // 15/12 (demande de Broise : un photographe qui demandait par e-mail à être appelé n'était pas dans la liste) :
+  // la fiche d'un seul prospect s'ouvre même s'il n'a jamais ouvert sa maquette.
+  q = seul ? q.eq("prospect_id", seul) : q.gt("vues", 0);
+  // Les prospects « intéressés » (réponse par e-mail, clic sur la maquette) sont TOUJOURS lus : ils n'ouvrent pas
+  // forcément leur maquette (« je ne clique jamais sur les liens ») et sortaient des 100 maquettes ouvertes le plus récemment.
+  const [{ data, error }, interesses] = await Promise.all([
+    q,
+    seul ? Promise.resolve({ data: [] as unknown[] }) : supabase.from("websites").select(colonnes).eq("kind", "demo").eq("is_demo", false)
+      .neq("status", "archive").eq("prospects.status", "interesse").order("created_at", { ascending: false }).limit(50),
+  ]);
   if (error) throw new Error(error.message);
-  const lignes = (data ?? []) as unknown as Ligne[];
+  const lignes = [...(data ?? []), ...(interesses.data ?? [])] as unknown as Ligne[];
   const pros = (w: Ligne) => (Array.isArray(w.prospects) ? w.prospects[0] : w.prospects) as P;
 
   // Une maquette par artisan (la plus récemment ouverte), clients exclus.
@@ -159,7 +166,7 @@ export async function aAppeler(supabase: SupabaseClient, seul?: string): Promise
     const d = details.get(p.id);
     // 26/11 : les maquettes « indépendant » ont des « prestations » au lieu de « services ».
     const c = (w.content ?? {}) as { services?: { titre?: string }[]; prestations?: { titre?: string }[]; zone?: string[]; metier?: string };
-    const recence = Math.max(0, 14 - (Date.now() - new Date(w.derniere_vue).getTime()) / 86_400_000); // 0 à 14
+    const recence = w.derniere_vue ? Math.max(0, 14 - (Date.now() - new Date(w.derniere_vue).getTime()) / 86_400_000) : 0; // 0 à 14
     res.push({
       prospectId: p.id, websiteId: w.id, slug: w.slug, nom: p.name, metier: p.category ?? c.metier ?? null, ville: p.city,
       telephone: p.phone, email: p.email, siteActuel: p.current_website, statut: p.status, notes: p.notes,
@@ -177,7 +184,7 @@ export async function aAppeler(supabase: SupabaseClient, seul?: string): Promise
         return {
           dateDernierAppel: quand,
           aRappeler: !!ligne && SANS_REPONSE.test(ligne) && !decide,
-          rouvertApresAppel: !!quand && !decide && new Date(w.derniere_vue).getTime() > new Date(quand).getTime(),
+          rouvertApresAppel: !!quand && !decide && !!w.derniere_vue && new Date(w.derniere_vue).getTime() > new Date(quand).getTime(),
         };
       })(),
       services: (c.services ?? c.prestations ?? []).map((s) => s.titre ?? "").filter(Boolean).slice(0, 4),
