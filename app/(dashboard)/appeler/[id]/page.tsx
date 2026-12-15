@@ -13,6 +13,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatDate, formatSecondes } from "@/lib/format";
 import { estIndependant } from "@/agents/lib/cible";
+import { ReponseAppel } from "@/components/reponse-appel";
+import { Copier } from "@/components/copier";
+import { appelsAvecCompteRendu, FORMULAIRE_APPEL } from "@/lib/compte-rendu";
 
 export const metadata: Metadata = { title: "Script d'appel" };
 
@@ -120,6 +123,7 @@ function Script({ a }: { a: AAppeler }) {
           <Dire aide="Ne dis jamais que tu as vu qu'il l'avait ouverte : demande simplement. Puis tais-toi et écoute, c'est le plus important de l'appel.">
             Vous avez peut-être eu l&apos;occasion d&apos;y jeter un œil ? Qu&apos;est-ce que vous en avez pensé ?
           </Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Ce qu'il pense de la maquette" />
           <p className="text-sm font-medium">S&apos;il l&apos;a regardée :</p>
           <Dire aide="Ouvre sa maquette dans un onglet pendant l'appel (lien en haut de page) pour parler de la même chose que lui.">
             {services.length
@@ -127,6 +131,7 @@ function Script({ a }: { a: AAppeler }) {
               : <>J&apos;ai mis en avant vos prestations de {metier}{a.ville ? <> autour {de(a.ville)}</> : null}. </>}
             Les photos sont des photos d&apos;illustration : sur le vrai site, ce seraient les vôtres. Il y a des choses que vous changeriez ?
           </Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Ce qu'il changerait" />
           <p className="text-sm font-medium">S&apos;il ne l&apos;a pas vue (ou ne s&apos;en souvient pas) :</p>
           <Dire aide="Puis renvoie-lui l'e-mail (lien « Voir l'e-mail » en haut) et propose de le rappeler dans deux jours.">
             Pas de souci, ça passe vite dans les e-mails. Je vous la renvoie tout de suite : c&apos;est gratuit et sans engagement, c&apos;est juste pour vous montrer ce que ça donnerait.
@@ -135,11 +140,13 @@ function Script({ a }: { a: AAppeler }) {
 
         <Etape n={3} titre="Comprendre son besoin">
           <Dire>Aujourd&apos;hui, vos nouveaux clients vous trouvent comment ? Plutôt le bouche-à-oreille, ou aussi par Google ?</Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Comment ses clients le trouvent" />
           {site
             ? <Dire aide={<>Il a déjà un site : <a href={a.siteActuel!} target="_blank" rel="noopener" className="text-shop hover:underline">{site}</a>. Regarde-le avant d&apos;appeler pour voir ce que la maquette fait de mieux.</>}>
                 J&apos;ai vu que vous aviez déjà {site}. Il vous amène des demandes ? Vous pouvez le modifier facilement ?
               </Dire>
             : <Dire>Vous n&apos;avez pas encore de site : c&apos;est un choix, ou c&apos;est surtout le temps qui manque ?</Dire>}
+          <ReponseAppel prospectId={a.prospectId} question="Son site actuel, ou pourquoi il n'en a pas" />
         </Etape>
 
         <Etape n={4} titre="Présenter l'offre (seulement s'il est réceptif)">
@@ -153,6 +160,7 @@ function Script({ a }: { a: AAppeler }) {
             Le nom de domaine est à votre nom.
             {lancement ? <> En échange du tarif de lancement, je vous demande juste de pouvoir montrer votre site en exemple.</> : null}
           </Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Sa réaction à l'offre et aux prix" />
         </Etape>
 
         <Etape n={5} titre="Conclure : une seule prochaine étape">
@@ -163,6 +171,7 @@ function Script({ a }: { a: AAppeler }) {
           <Dire aide="S'il hésite encore : propose un jour précis pour le rappeler, et note-le en bas (« À rappeler »).">
             Je vous propose d&apos;y réfléchir tranquillement, et je vous rappelle en fin de semaine ?
           </Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Prochaine étape convenue" placeholder="Ex. : d'accord pour le récapitulatif, rappel vendredi soir…" />
         </Etape>
       </div>
     </Panel>
@@ -218,6 +227,9 @@ function Objections({ a }: { a: AAppeler }) {
             Entendu, je ne vous recontacterai plus. Bonne journée !
           </Dire>
         </Objection>
+        <div className="px-4 py-3 sm:px-5">
+          <ReponseAppel prospectId={a.prospectId} question="Ses questions et objections" />
+        </div>
       </div>
     </Panel>
   );
@@ -365,6 +377,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
             <Dire aide="Ne force pas. Note le créneau choisi en bas (« À rappeler »), et confirme-le par SMS ou e-mail juste après.">
               Pas de souci. {soir1.charAt(0).toUpperCase() + soir1.slice(1)} vers 18 h, ou {soir2} vers 18 h, qu&apos;est-ce qui vous arrange le mieux ?
             </Dire>
+            <ReponseAppel prospectId={a.prospectId} question="Créneau pour le rappeler" />
           </Etape>
         ) : (
           <Etape n={1} titre="Ouvrir : il a accepté ce créneau, il t'attend">
@@ -410,20 +423,26 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
               <Dire aide={services.length ? <>Sur sa maquette, tu as mis : {liste(services)}. Note ce qu&apos;il ajoute ou enlève, ce sera la base de son site.</> : undefined}>
                 Aujourd&apos;hui, quelles séances vous faites le plus ?{photographe ? " Mariages, familles, événements… ?" : " En individuel, en petits groupes, en ligne… ?"} Et lesquelles vous aimeriez faire plus ?
               </Dire>
+              <ReponseAppel prospectId={a.prospectId} question="Séances qu'il fait le plus, et celles qu'il voudrait faire plus" />
               <Dire>Vos clients vous trouvent comment aujourd&apos;hui : bouche-à-oreille, Instagram, Google… ?</Dire>
+              <ReponseAppel prospectId={a.prospectId} question="Comment ses clients le trouvent" />
               <Dire aide="C'est LE point fort de l'offre pour lui : s'il prend tout par téléphone ou messages, la réservation en ligne lui fait gagner du temps.">
                 Et quand quelqu&apos;un veut réserver une {seance}, ça se passe comment ? Par téléphone, par message, par e-mail ?
               </Dire>
-              {site && (
+              <ReponseAppel prospectId={a.prospectId} question="Comment on réserve chez lui aujourd'hui" />
+              {site && (<>
                 <Dire aide={<>Son site actuel : <a href={a.siteActuel!} target="_blank" rel="noopener" className="text-shop hover:underline">{site}</a>. Regarde-le avant l&apos;appel.</>}>
                   Votre site actuel, qu&apos;est-ce qui vous plaît moins dedans ? Vous arrivez à le mettre à jour vous-même ?
                 </Dire>
-              )}
+                <ReponseAppel prospectId={a.prospectId} question="Son site actuel : ce qui ne va pas" />
+              </>)}
             </>
           ) : (
             <>
               <Dire>Aujourd&apos;hui, vos nouveaux clients vous trouvent comment ? Et quels chantiers vous aimeriez avoir plus souvent ?</Dire>
+              <ReponseAppel prospectId={a.prospectId} question="Comment ses clients le trouvent, chantiers voulus" />
               {site && <Dire>Votre site actuel ({site}), qu&apos;est-ce qui vous manque dedans ?</Dire>}
+              {site && <ReponseAppel prospectId={a.prospectId} question="Ce qui manque à son site actuel" />}
             </>
           )}
         </Etape>
@@ -442,6 +461,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
               Les modifications, vous me les demandez par e-mail et je m&apos;en occupe.
             </Dire>
           )}
+          <ReponseAppel prospectId={a.prospectId} question="Sa réaction, ce qu'il veut voir sur son site" />
         </Etape>
 
         <Etape n={5} titre={formule || tarifsEnvoyes ? "Choisir la formule ensemble" : "Donner les tarifs et choisir la formule"}>
@@ -459,6 +479,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
           <Dire aide="Puis tais-toi et laisse-le choisir.">
             Dans les deux cas c&apos;est sans engagement, le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
           </Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Formule choisie, et ce qu'il dit des tarifs" placeholder="Ex. : Essentiel sans avance, trouve le mensuel un peu cher…" />
         </Etape>
 
         <Etape n={6} titre="Conclure : le lien de paiement ce soir">
@@ -474,6 +495,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
           <Dire aide="S'il hésite : ne pousse pas. Fixe un jour précis, note-le en bas (« À rappeler »), et envoie quand même le récapitulatif par e-mail.">
             Bien sûr, prenez le temps d&apos;y réfléchir. Je vous envoie le récapitulatif par e-mail, et je vous rappelle quel soir ?
           </Dire>
+          <ReponseAppel prospectId={a.prospectId} question="Accord pour le lien de paiement, ou jour du rappel" />
         </Etape>
       </div>
     </Panel>
@@ -568,6 +590,9 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
         <Objection q="Je dois réfléchir / en parler">
           <Dire>Bien sûr. Je vous envoie le récapitulatif ce soir par e-mail, et je vous rappelle quel soir ?</Dire>
         </Objection>
+        <div className="px-4 py-3 sm:px-5">
+          <ReponseAppel prospectId={a.prospectId} question="Ses questions et objections" />
+        </div>
       </div>
     </Panel>
   );
@@ -614,6 +639,11 @@ export default async function FicheAppel({ params, searchParams }: {
   const appels = lignesAppel(a.notes);
   const { messagerie: dejaMessagerie, rappel } = contexteAppels(a.notes);
   const premierEmail = a.envois.find((e) => e.type !== "relance");
+  const compteRendu = appelsAvecCompteRendu(a.notes);
+  const texteCompteRendu = [
+    `Compte rendu d'appel : ${a.nom}${a.metier ? ` (${a.metier}${a.ville ? `, ${a.ville}` : ""})` : ""}`,
+    ...compteRendu.flatMap((c) => [c.ligne, ...c.reponses.map((r) => `- ${r.question} : ${r.reponse}`)]),
+  ].join("\n");
 
   return (
     <div className="space-y-6">
@@ -652,7 +682,7 @@ export default async function FicheAppel({ params, searchParams }: {
             </p>
             <VisitesMaquette visites={a.visites} vues={a.vues} premiere={a.premiere} envois={a.envois} />
           </div>
-          {appels.length > 0 && (
+          {appels.length > 0 && !compteRendu.some((c) => c.reponses.length) && (
             <div className="text-sm">
               <p className="font-medium">Appels précédents :</p>
               <ul className="list-disc pl-5 text-muted">{appels.map((l, i) => <li key={i}>{l}</li>)}</ul>
@@ -660,6 +690,33 @@ export default async function FicheAppel({ params, searchParams }: {
           )}
         </div>
       </Panel>
+
+      {/* 15/12 (demande de Broise) : compte rendu complet des appels, à copier pour demander de l'aide à Claude sur la suite. */}
+      {compteRendu.some((c) => c.reponses.length) && (
+        <Panel title="Compte rendu des appels">
+          <div className="space-y-4 px-4 py-4 sm:px-5 text-sm">
+            {compteRendu.map((c, i) => (
+              <div key={i} className="space-y-1">
+                <p className="font-medium">{c.ligne}</p>
+                {c.reponses.length > 0 && (
+                  <dl className="grid gap-x-4 gap-y-1 pl-3 sm:grid-cols-[minmax(0,14rem)_1fr]">
+                    {c.reponses.map((r, j) => (
+                      <div key={j} className="contents">
+                        <dt className="text-muted">{r.question}</dt>
+                        <dd className="whitespace-pre-line">{r.reponse}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              <Copier texte={texteCompteRendu} label="📋 Copier le compte rendu" />
+              <span className="text-xs text-muted">Colle-le à Claude dans le projet : il t&apos;aide à préparer la suite (e-mail, lien de paiement, rappel).</span>
+            </div>
+          </div>
+        </Panel>
+      )}
 
       {interesse && <ChoixVersion version={version} />}
 
@@ -732,7 +789,7 @@ export default async function FicheAppel({ params, searchParams }: {
       </Panel>
 
       <Panel title="Résultat de l'appel">
-        <form action={noterAppel} className="space-y-3 px-4 py-4 sm:px-5">
+        <form id={FORMULAIRE_APPEL} action={noterAppel} className="space-y-3 px-4 py-4 sm:px-5">
           <input type="hidden" name="id" value={a.prospectId} />
           <fieldset className="flex flex-wrap gap-2">
             {[
@@ -744,9 +801,12 @@ export default async function FicheAppel({ params, searchParams }: {
               </label>
             ))}
           </fieldset>
-          <textarea name="note" rows={3} maxLength={400} placeholder="Ce qu'il a dit, quand le rappeler, ce qu'il veut changer…"
+          <textarea name="note" rows={3} maxLength={400} placeholder="Autre chose à retenir (en plus des réponses notées plus haut)…"
             className="w-full rounded-lg border border-line bg-paper px-3 py-2" />
-          <p className="text-xs text-muted">« Intéressé » et « Pas intéressé » arrêtent la relance automatique. Le résultat est ajouté aux notes de l&apos;artisan.</p>
+          <p className="text-xs text-muted">
+            « Intéressé » et « Pas intéressé » arrêtent la relance automatique. Le résultat et les réponses notées sous chaque question
+            (gardées dans ce navigateur jusqu&apos;à l&apos;enregistrement) forment le compte rendu de l&apos;appel, affiché en haut de la fiche.
+          </p>
           <button className="rounded-lg bg-shop px-4 py-2.5 font-semibold text-white hover:opacity-90 dark:text-[var(--paper)]">Enregistrer</button>
         </form>
       </Panel>

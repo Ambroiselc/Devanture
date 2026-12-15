@@ -316,6 +316,10 @@
   sans preuve : `lireFil` regarde si NOS messages partis citent un prix (`tarifsEnvoyes`) et s'il les a demandés (`tarifsDemandes`) ;
   sinon l'étape 5 devient « Donner les tarifs et choisir la formule ». Question « activité principale ? » retirée (demande de Broise).
   Objections ajoutées : « Pourquoi payer tous les mois ? », « C'est un peu cher pour moi ».
+  Compte rendu (15/12, demande de Broise) : une case « Sa réponse » sous chaque question des deux scripts (`ReponseAppel`,
+  components/reponse-appel.tsx, champs `cr::<question>` rattachés au formulaire « Résultat » par form="resultat-appel", brouillon
+  dans localStorage effacé au retour ?info=note) ; noterAppel range « · question : réponse » sous la ligne « [Appel …] »
+  (lib/compte-rendu.ts, `appelsAvecCompteRendu`) ; panneau « Compte rendu des appels » en haut de la fiche, bouton « Copier ».
   7/12 (demande de Broise : un photographe qui avait répondu « Non merci ! » était proposé à l'appel, « chaud » + « a déjà écrit ») :
   un refus n'est jamais « a déjà écrit » (`refus` dans lib/a-appeler.ts : fiche « refusé » ou dernier message écrit rangé
   « pas_interesse » / « stop ») ; panneau « Ont refusé : ne pas appeler », fiche sans bouton d'appel. Inès passe la fiche
