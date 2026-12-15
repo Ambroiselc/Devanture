@@ -30,9 +30,11 @@ export function adresseSeule(texte: string): string {
  */
 export function sansCitation(texte: string): string {
   const lignes = texte.replace(/\r/g, "").split("\n");
-  const fin = lignes.findIndex((l) =>
+  // 15/12 : Gmail coupe souvent « Le mar. 15 déc. 2026 à 16:28, Ambroise <\nadresse> a écrit : » sur deux lignes.
+  const fin = lignes.findIndex((l, i) =>
     /^\s*>/.test(l)
     || /^\s*(le|on)\s.{3,120}(a écrit|wrote)\s*:?\s*$/i.test(l)
+    || /^\s*(le|on)\s.{3,160}(a écrit|wrote)\s*:?\s*$/i.test(`${l} ${lignes[i + 1] ?? ""}`) && /^\s*(le|on)\s.*\d/i.test(l)
     || /^\s*-{2,}\s*(message d'origine|original message|message transféré)/i.test(l)
     || /^\s*(de|from)\s*:\s*.+@/i.test(l)
     || /^\s*_{5,}\s*$/.test(l));
