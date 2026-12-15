@@ -35,3 +35,28 @@ try {
 } finally {
   await sql.end();
 }
+
+// 2) Messages « intéressé » / « rendez-vous » des 3 derniers jours : ce qui les empêche d'apparaître dans « À appeler ».
+const sql2 = connecter();
+try {
+  const recents = await sql2<{ id: string; created_at: Date; category: string | null; prospect_id: string | null }[]>`
+    select id, created_at, category, prospect_id from public.mailbox_messages
+    where direction = 'entrant' and created_at > now() - interval '3 days' and category in ('interesse', 'rendez_vous', 'question')
+    order by created_at desc limit 20`;
+  console.log(`${recents.length} message(s) intéressé / rendez-vous / question sur 3 jours.`);
+  for (const m of recents) {
+    const [p] = m.prospect_id ? await sql2<{ status: string; tel: boolean; category: string | null; created_at: Date }[]>`
+      select status, phone is not null and length(phone) > 5 as tel, category, created_at from public.prospects where id = ${m.prospect_id}` : [];
+    const sites = m.prospect_id ? await sql2<{ status: string; vues: number; kind: string; is_demo: boolean }[]>`
+      select status, vues, kind, is_demo from public.websites where prospect_id = ${m.prospect_id}` : [];
+    const envois = m.prospect_id ? await sql2<{ status: string; relance: boolean }[]>`
+      select status, relance_de is not null as relance from public.emails where prospect_id = ${m.prospect_id} and sent_at is not null` : [];
+    const interets = m.prospect_id ? await sql2<{ n: number }[]>`select count(*)::int as n from public.maquette_interets where prospect_id = ${m.prospect_id}` : [{ n: 0 }];
+    console.log([m.id, m.created_at.toISOString().slice(0, 16), `cat=${m.category}`, `prospect=${m.prospect_id ?? "aucun"}`,
+      p ? `statut=${p.status} · tel=${p.tel} · metier=${p.category} · cree=${p.created_at.toISOString().slice(0, 10)}` : "",
+      `sites=${sites.map((s) => `${s.kind}/${s.status}/vues ${s.vues}/demo ${s.is_demo}`).join(",")}`,
+      `envois=${envois.map((e) => `${e.relance ? "relance" : "1er"}:${e.status}`).join(",")}`, `clics=${interets[0].n}`].join(" · "));
+  }
+} finally {
+  await sql2.end();
+}
