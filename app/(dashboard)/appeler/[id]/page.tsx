@@ -247,11 +247,21 @@ function prenomDe(fil: MessageFil[], nom: string): string | null {
   return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
 }
 
-/** Ce que l'échange dit déjà : formule regardée, prix confirmés, appel demandé. */
+/**
+ * Ce que l'échange dit déjà : formule regardée, appel demandé, et (15/12, demande de Broise : « on n'a absolument pas
+ * parlé des tarifs », alors que la fiche disait « je vous les ai envoyés ») si les tarifs ont VRAIMENT été donnés par
+ * e-mail (`tarifsEnvoyes` : un de nos messages partis cite un prix ou une formule) ou demandés (`tarifsDemandes`).
+ */
 function lireFil(fil: MessageFil[]) {
   const lui = fil.filter((m) => m.direction === "entrant").map((m) => sansCitation(m.body_text)).join("\n");
+  const nous = fil.filter((m) => m.direction === "sortant" && m.status === "envoye").map((m) => sansCitation(m.body_text)).join("\n");
   const formule = /\b(345|pro)\b/i.test(lui) ? "Pro" : /\b(195|390|essentiel|19\s?(?:€|e|euros?))\b/i.test(lui) ? "Essentiel" : null;
-  return { formule, appel: /appel|t[ée]l[ée]phon|s'appeler/i.test(lui) };
+  return {
+    formule,
+    appel: /appel|t[ée]l[ée]phon|s'appeler/i.test(lui),
+    tarifsEnvoyes: /\d\s?(?:€|euros?)|\bformule (?:essentiel|pro)\b/i.test(nous),
+    tarifsDemandes: /tarif|\bprix\b|combien|co[uû]te?\b|budget/i.test(lui),
+  };
 }
 
 function EchangeEmails({ fil }: { fil: MessageFil[] }) {
@@ -330,7 +340,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
   const indep = estIndependant(a.metier);
   const photographe = a.metier === "Photographe";
   const prenom = prenomDe(fil, a.nom);
-  const { formule } = lireFil(fil);
+  const { formule, appel, tarifsEnvoyes, tarifsDemandes } = lireFil(fil);
   const lancement = OFFRE_LANCEMENT_OUVERTE;
   const dernierLui = [...fil].reverse().find((m) => m.direction === "entrant");
   const services = a.services.map((s) => s.toLowerCase());
@@ -369,14 +379,28 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
         )}
 
         <Etape n={2} titre="Reprendre là où vous en étiez">
-          <Dire aide="Rappelle en une phrase ce qui est déjà dit par e-mail : il n'a pas à te reposer ses questions.">
+          <Dire aide={<>
+            Rappelle en une phrase ce qui est déjà dit par e-mail, rien de plus : il n&apos;a pas à te reposer ses questions.
+            {!tarifsEnvoyes && !formule && <> <b>Les tarifs n&apos;ont pas encore été donnés par e-mail</b> : ne dis pas qu&apos;il les a reçus. Tu les donnes en entier à l&apos;étape 5.</>}
+            {!tarifsEnvoyes && !formule && tarifsDemandes && <> Il les a demandés : s&apos;il y revient dès le début, réponds tout de suite (étape 5) au lieu de le faire attendre.</>}
+          </>}>
             {spontane && <>Merci. Vous m&apos;aviez dit qu&apos;un appel en soirée vous allait, alors j&apos;ai tenté ma chance. </>}
             {formule === "Essentiel"
-              ? <>Vous m&apos;aviez demandé les tarifs, et on avait vu la formule Essentiel : {essentiel}, puis 19 € par mois sans engagement. </>
+              ? <>On avait parlé de la formule Essentiel : {essentiel}, puis 19 € par mois sans engagement. </>
               : formule === "Pro"
                 ? <>Vous aviez regardé la formule Pro : {pro}, puis 39 € par mois sans engagement. </>
-                : <>Vous m&apos;aviez demandé mes tarifs, je vous les ai envoyés par e-mail. </>}
-            Avant de parler formule, j&apos;aimerais surtout comprendre comment vous travaillez, pour que le site vous serve vraiment.
+                : tarifsEnvoyes
+                  ? <>Je vous avais envoyé mes tarifs par e-mail. </>
+                  : tarifsDemandes
+                    ? <>Vous vouliez connaître mes tarifs : je vous les donne dans une minute, c&apos;est très simple. </>
+                    : !spontane && appel
+                      ? <>Merci d&apos;avoir proposé qu&apos;on s&apos;appelle, c&apos;est plus simple que par e-mail. </>
+                      : !spontane
+                        ? <>Merci pour votre réponse à mon e-mail. </>
+                        : null}
+            {formule || tarifsEnvoyes
+              ? <>Avant de parler formule, j&apos;aimerais surtout comprendre comment vous travaillez, pour que le site vous serve vraiment.</>
+              : <>D&apos;abord, j&apos;aimerais comprendre comment vous travaillez, pour que le site vous serve vraiment. Ensuite je vous explique ce que je propose et combien ça coûte.</>}
           </Dire>
         </Etape>
 
@@ -385,9 +409,6 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
             <>
               <Dire aide={services.length ? <>Sur sa maquette, tu as mis : {liste(services)}. Note ce qu&apos;il ajoute ou enlève, ce sera la base de son site.</> : undefined}>
                 Aujourd&apos;hui, quelles séances vous faites le plus ?{photographe ? " Mariages, familles, événements… ?" : " En individuel, en petits groupes, en ligne… ?"} Et lesquelles vous aimeriez faire plus ?
-              </Dire>
-              <Dire aide="30/11 (Broise) : beaucoup le font à côté d'un autre métier. Ne suppose rien : sa réponse dit s'il veut beaucoup plus de clients ou juste être mieux organisé.">
-                {photographe ? "La photo" : "Le coaching"}, c&apos;est votre activité principale, ou vous le faites à côté d&apos;autre chose ?
               </Dire>
               <Dire>Vos clients vous trouvent comment aujourd&apos;hui : bouche-à-oreille, Instagram, Google… ?</Dire>
               <Dire aide="C'est LE point fort de l'offre pour lui : s'il prend tout par téléphone ou messages, la réservation en ligne lui fait gagner du temps.">
@@ -423,7 +444,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
           )}
         </Etape>
 
-        <Etape n={5} titre="Choisir la formule ensemble">
+        <Etape n={5} titre={formule || tarifsEnvoyes ? "Choisir la formule ensemble" : "Donner les tarifs et choisir la formule"}>
           <Dire aide={<>
             {photographe && <>Pour un photographe, la Pro est souvent la plus adaptée (une page et une galerie par type de séance) : dis-le une fois, sans insister. </>}
             S&apos;il veut ne rien avancer : 0 € de départ, puis 55 €/mois (Essentiel) ou 99 €/mois (Pro) pendant 12 mois{lancement ? ", avec le code LANCEMENT : 3 premiers mois à moitié prix" : ""}.
@@ -514,6 +535,18 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
         <Objection q="Ça prend combien de temps ?">
           <Dire aide="Ne promets pas de date précise : tout dépend du moment où il envoie ses photos.">
             Dès que j&apos;ai vos photos et vos infos, je vous prépare une première version. Vous me dites ce que vous voulez changer, et l&apos;abonnement ne commence qu&apos;à la mise en ligne.
+          </Dire>
+        </Objection>
+        <Objection q="Pourquoi payer tous les mois ?">
+          <Dire aide="15/12 (Broise) : les tarifs doivent être clairs pendant l'appel. Réponds simplement, avec ce que l'abonnement paie vraiment.">
+            Le mois paie tout ce qui fait tourner le site : l&apos;hébergement, le nom de domaine, la sécurité, et vos modifications, une par mois
+            en Essentiel, deux en Pro. Vous n&apos;avez rien à gérer. Et c&apos;est sans engagement : vous arrêtez quand vous voulez.
+          </Dire>
+        </Objection>
+        <Objection q="C'est un peu cher pour moi">
+          <Dire aide="Ne baisse pas le prix. Propose la formule sans avance, puis laisse-le choisir.">
+            Je comprends. Si c&apos;est l&apos;avance qui gêne, il y a la formule sans rien à payer au départ : 55 € par mois pendant un an
+            pour l&apos;Essentiel{OFFRE_LANCEMENT_OUVERTE ? <>, et avec le tarif de lancement les 3 premiers mois sont à moitié prix</> : null}.
           </Dire>
         </Objection>
         <Objection q="Je paie comment ?">
