@@ -181,18 +181,32 @@ async function signalerInteret(sql: Sql, messageId: string): Promise<boolean> {
   const [m] = await sql<{ prospect_id: string; body_text: string | null; created_at: Date }[]>`
     select prospect_id, body_text, created_at from public.mailbox_messages where id = ${messageId} and prospect_id is not null`;
   if (!m) return false;
+  const [p] = await sql<{ status: string; tel: string | null }[]>`
+    select status, nullif(left(regexp_replace(coalesce(phone, ''), '[^0-9+ .()-]', '', 'g'), 30), '') as tel
+    from public.prospects where id = ${m.prospect_id}`;
+  if (!p || ["refuse", "ecarte", "client"].includes(p.status)) return false;
+  const texte = `Par e-mail : ${sansCitation(m.body_text ?? "").replace(/\s+/g, " ").trim()}`.slice(0, 1000);
+  // 15/12 (demande de Broise : « je ne veux pas qu'il apparaisse 2 fois ») : UNE ligne par prospect. Un nouveau message
+  // met à jour la ligne existante (dernier message, remise « à traiter ») et les doublons sont supprimés.
+  const existantes = await sql<{ id: string; cree_le: Date; message: string | null }[]>`
+    select id, cree_le, message from public.maquette_interets where prospect_id = ${m.prospect_id} order by cree_le desc`;
+  const [garde, ...doublons] = existantes;
+  if (doublons.length) await sql`delete from public.maquette_interets where id = any(${doublons.map((d) => d.id)})`;
+  if (garde) {
+    if (garde.cree_le.getTime() > m.created_at.getTime()) return doublons.length > 0;
+    if (garde.cree_le.getTime() === m.created_at.getTime() && garde.message === texte) return doublons.length > 0;
+    await sql`update public.maquette_interets set message = ${texte}, cree_le = ${m.created_at},
+              telephone = coalesce(telephone, ${p.tel}), notifie_le = coalesce(notifie_le, now()),
+              traite_le = case when cree_le < ${m.created_at} then null else traite_le end
+              where id = ${garde.id}`;
+    return true;
+  }
   const [w] = await sql<{ id: string }[]>`select id from public.websites where prospect_id = ${m.prospect_id} and kind = 'demo'
                                           order by (status <> 'archive') desc, created_at desc limit 1`;
   if (!w) return false;
-  const texte = `Par e-mail : ${sansCitation(m.body_text ?? "").replace(/\s+/g, " ").trim()}`.slice(0, 1000);
-  const ajoute = await sql`
-    insert into public.maquette_interets (website_id, prospect_id, cree_le, telephone, message, notifie_le)
-    select ${w.id}, ${m.prospect_id}, ${m.created_at}, nullif(left(regexp_replace(coalesce(p.phone, ''), '[^0-9+ .()-]', '', 'g'), 30), ''),
-           ${texte}, now()
-    from public.prospects p where p.id = ${m.prospect_id} and p.status not in ('refuse', 'ecarte', 'client')
-      and not exists (select 1 from public.maquette_interets i where i.prospect_id = ${m.prospect_id} and i.cree_le >= ${m.created_at})
-    returning id`;
-  return ajoute.length > 0;
+  await sql`insert into public.maquette_interets (website_id, prospect_id, cree_le, telephone, message, notifie_le)
+            values (${w.id}, ${m.prospect_id}, ${m.created_at}, ${p.tel}, ${texte}, now())`;
+  return true;
 }
 
 /** Rattrapage (15/12) : les réponses « intéressé » / « rendez-vous » des 14 derniers jours, à chaque passage. */
