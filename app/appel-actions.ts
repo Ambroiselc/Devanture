@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { getAccess } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { PREFIXE_CR } from "@/lib/compte-rendu";
 
 const RESULTATS: Record<string, { libelle: string; statut?: string }> = {
   interesse: { libelle: "Intéressé", statut: "interesse" },
@@ -34,7 +35,14 @@ export async function noterAppel(formData: FormData) {
   const quand = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     .format(new Date());
   const ligne = `[Appel ${quand}] ${r.libelle}${note ? ` — ${note}` : ""}`;
-  const maj: { notes: string; status?: string } = { notes: [p.notes?.trim(), ligne].filter(Boolean).join("\n") };
+  // 15/12 (demande de Broise) : les réponses notées sous chaque question de la fiche (cases « cr::<question> »,
+  // components/reponse-appel.tsx) deviennent le compte rendu de l'appel, une ligne « · question : réponse » par case
+  // remplie, juste sous la ligne « [Appel …] » (elles ne commencent pas par « [Appel », donc lignesAppel les ignore).
+  const compteRendu = [...formData.entries()]
+    .filter(([k, v]) => k.startsWith(PREFIXE_CR) && typeof v === "string" && v.trim())
+    .slice(0, 30)
+    .map(([k, v]) => `  · ${k.slice(PREFIXE_CR.length).slice(0, 80)} : ${String(v).replace(/\s+/g, " ").trim().slice(0, 600)}`);
+  const maj: { notes: string; status?: string } = { notes: [p.notes?.trim(), ligne, ...compteRendu].filter(Boolean).join("\n") };
   // Jamais de retour en arrière pour un client ; « refusé » ne remplace pas « intéressé » sans le vouloir (il faut le choisir).
   if (r.statut && p.status !== "client") maj.status = r.statut;
   const { error: e2 } = await supabase.from("prospects").update(maj).eq("id", id);
