@@ -52,26 +52,39 @@ export const SPECIALITES: Record<MetierIndependant, Specialite[]> = {
 export interface HabillageIndep { p: number; m?: number; h?: number; s?: number; g?: number }
 export const NB_VARIANTES_INDEP = { p: 4, m: 4 } as const;
 
+/** Mises en page retirées (15/12, demande de Broise) : photographe 1 « Plein cadre » (grandes photos plein écran).
+ *  Plus jamais choisies ; une maquette qui en avait une s'affiche avec une autre (`miseEnPageValide`), en attendant que
+ *  agents/habiller-independants.ts (« remplacer ») lui en enregistre une loin de ses voisins. */
+export const MISES_EN_PAGE_RETIREES: Record<MetierIndependant, readonly number[]> = { "Photographe": [1], "Coach sportif": [] };
+
+export function miseEnPageValide(metier: MetierIndependant, m: number, p: number): number {
+  const retirees = MISES_EN_PAGE_RETIREES[metier] ?? [];
+  if (!retirees.includes(m)) return m;
+  const ok = Array.from({ length: NB_VARIANTES_INDEP.m }, (_, i) => i).filter((i) => !retirees.includes(i));
+  return ok[p % ok.length];
+}
+
 /** La variante à afficher. Sans habillage : l'apparence d'avant le 27/11 (palette 0 ou 1). */
 export function habillageDe(c: Pick<ContenuIndependant, "metier" | "palette" | "habillage">): HabillageIndep {
-  return { p: (c.habillage?.p ?? c.palette ?? 0) % NB_VARIANTES_INDEP.p, m: (c.habillage?.m ?? 0) % NB_VARIANTES_INDEP.m };
+  const p = (c.habillage?.p ?? c.palette ?? 0) % NB_VARIANTES_INDEP.p;
+  return { p, m: miseEnPageValide(c.metier, (c.habillage?.m ?? 0) % NB_VARIANTES_INDEP.m, p) };
 }
 
 /** Code court d'une variante, pour ?v= dans les aperçus : « 21 » = palette 2, mise en page 1 (« 2 » seul = mise en page 0). */
 export function codeHabillageIndep(_metier: MetierIndependant, h: HabillageIndep): string {
   return `${h.p}${h.m ?? 0}`;
 }
-export function lireCodeHabillageIndep(_metier: MetierIndependant, code: string | null): HabillageIndep | null {
+export function lireCodeHabillageIndep(metier: MetierIndependant, code: string | null): HabillageIndep | null {
   const v = (code ?? "").match(/^(\d)(\d)?$/);
   if (!v) return null;
-  return { p: +v[1] % NB_VARIANTES_INDEP.p, m: +(v[2] ?? 0) % NB_VARIANTES_INDEP.m };
+  return habillageDe({ metier, habillage: { p: +v[1], m: +(v[2] ?? 0) } });
 }
 
 /** Toutes les combinaisons du métier, puis celle qui ressemble le moins aux voisins (même métier, même département) ;
  *  à égalité, la moins utilisée par eux, puis au hasard. */
 export function choisirHabillage(metier: MetierIndependant, voisins: HabillageIndep[], hasard: () => number = Math.random): HabillageIndep {
   const toutes: HabillageIndep[] = [];
-  for (let p = 0; p < NB_VARIANTES_INDEP.p; p++) for (let m = 0; m < NB_VARIANTES_INDEP.m; m++) toutes.push({ p, m });
+  for (let p = 0; p < NB_VARIANTES_INDEP.p; p++) for (let m = 0; m < NB_VARIANTES_INDEP.m; m++) if (!MISES_EN_PAGE_RETIREES[metier]?.includes(m)) toutes.push({ p, m });
   const vois = voisins.map((v) => habillageDe({ metier, habillage: v }));
   // La mise en page compte double : deux voisins avec la même mise en page se ressemblent même en d'autres couleurs.
   const ecart = (a: HabillageIndep, b: HabillageIndep) => Number(a.p !== b.p) + 2 * Number((a.m ?? 0) !== (b.m ?? 0));
