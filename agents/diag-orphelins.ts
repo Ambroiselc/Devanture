@@ -60,3 +60,20 @@ try {
 } finally {
   await sql2.end();
 }
+
+// 3) Rang dans « À appeler » (100 maquettes ouvertes au plus, les plus récemment ouvertes d'abord) et appels notés.
+const sql3 = connecter();
+try {
+  const ids = (await sql3<{ prospect_id: string }[]>`select prospect_id from public.mailbox_messages
+    where direction = 'entrant' and created_at > now() - interval '3 days' and category in ('interesse', 'rendez_vous') and prospect_id is not null`).map((x) => x.prospect_id);
+  for (const id of new Set(ids)) {
+    const [w] = await sql3<{ derniere_vue: Date | null }[]>`select derniere_vue from public.websites where prospect_id = ${id} and kind = 'demo' and vues > 0 order by derniere_vue desc limit 1`;
+    const [rang] = w?.derniere_vue ? await sql3<{ n: number }[]>`select count(distinct prospect_id)::int as n from public.websites
+      where kind = 'demo' and vues > 0 and not is_demo and status <> 'archive' and derniere_vue > ${w.derniere_vue}` : [{ n: -1 }];
+    const [tot] = await sql3<{ n: number }[]>`select count(*)::int as n from public.websites where kind = 'demo' and vues > 0 and not is_demo and status <> 'archive'`;
+    const [p] = await sql3<{ appels: number }[]>`select coalesce(array_length(regexp_split_to_array(coalesce(notes, ''), '\\[Appel '), 1), 1) - 1 as appels from public.prospects where id = ${id}`;
+    console.log(`${id} · derniere_vue=${w?.derniere_vue?.toISOString().slice(0, 16)} · maquettes ouvertes plus récemment=${rang.n} sur ${tot.n} · appels notés=${p?.appels}`);
+  }
+} finally {
+  await sql3.end();
+}
