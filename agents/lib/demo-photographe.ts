@@ -5,7 +5,9 @@
 // Retirés : haut de page photo + titre centré + deux boutons, cartes de prestations, étiquettes en capitales espacées,
 // widget de créneaux, « Parlons de votre projet », pastilles des communes. Chaque mise en page a sa structure et sa typo :
 //   0 « Journal »      : colonne fixe à gauche (nom, menu, contact), photos en colonnes à leur format d'origine.
-//   1 « Plein cadre »  : une photo plein écran, puis un texte en deux colonnes et des photos qui respirent.
+//   1 « Plein cadre »  : RETIRÉE le 15/12 (demande de Broise : « j'aime pas trop, avec des grandes grandes images », et menu
+//                        illisible sous le bandeau jaune). Le numéro reste réservé : les maquettes qui l'avaient prennent une
+//                        autre mise en page (MISES_EN_PAGE_RETIREES dans demo-independant.ts).
 //   2 « Planche »      : fond sombre, esprit planche contact (photos numérotées, prestations en index).
 //   3 « Éditorial »    : mise en page de magazine, une photo par prestation, légendes en italique.
 // Réservation (9/12, précision de Broise : « pour des photos de mariage tu réserves pas, mais pour une séance portrait
@@ -18,7 +20,7 @@ import { enPhrase, planning } from "./demo-coach.ts";
 import type { ContenuIndependant, Specialite } from "./demo-independant.ts";
 import { estEnHauteur, repartir } from "./cadrage.ts";
 
-export const MISES_EN_PAGE_PHOTOGRAPHE = ["Journal", "Plein cadre", "Planche", "Éditorial"] as const;
+export const MISES_EN_PAGE_PHOTOGRAPHE = ["Journal", "Plein cadre", "Planche", "Éditorial"] as const; // 1 retirée (15/12)
 
 export interface CouleursPhoto { fond: string; encre: string; doux: string; accent: string; accentTexte: string; carte: string; ligne: string }
 
@@ -163,53 +165,6 @@ h2{font-size:clamp(32px,3.2vw,46px);margin-bottom:26px}
 @media(max-width:900px){.j-cadre{display:block}header{position:sticky;height:auto;flex-direction:row;flex-wrap:wrap;align-items:baseline;padding:14px 16px;border-right:0;border-bottom:1px solid var(--ligne);z-index:20}
   .j-metier{margin:0}.j-bas{display:none}.j-une,.band{padding-inline:16px}.j-texte{grid-template-columns:1fr}.j-texte .lien{grid-column:1}
   .j-photo{height:62vh}.j-liste article{grid-template-columns:1fr}}`;
-  } else if (m === 1) {
-    // « Plein cadre » : une grande photo, puis un texte en deux colonnes.
-    const g = repartir(galerie, ["large", "haute", "haute", "large", "haute", "haute"]);
-    corps = `<div class="pc-haut"><header><a class="logo" href="#">${e(c.nom)}</a>${nav}</header>
-<!--principal-->
-<section class="pc-une">${img(horizontale(ph[0]), 2200, `Photo d'illustration : ${c.metier}`)}</section></div>
-<section class="band pc-texte">
-  <h1>${e(c.accroche)}</h1>
-  <div><p>${e(c.intro)}</p><a class="lien" href="#reserver">${verbe}</a></div>
-</section>
-<section id="galerie" class="pc-galerie">
-  <figure class="pc-large">${img(g[0], 2000, "Photo d'illustration 1")}</figure>
-  <div class="pc-paire"><figure>${img(g[1], 1000, "Photo d'illustration 2")}</figure><figure class="bas">${img(g[2], 1000, "Photo d'illustration 3")}</figure></div>
-  <figure class="pc-moyenne">${img(g[3], 1600, "Photo d'illustration 4")}</figure>
-  <div class="pc-paire"><figure class="bas">${img(g[4], 1000, "Photo d'illustration 5")}</figure><figure>${img(g[5], 1000, "Photo d'illustration 6")}</figure></div>
-  ${legende}
-</section>
-<section id="prestations" class="band">
-  <h2>Prestations</h2>
-  <div class="pc-colonnes">${prestations.map((x) => `<article><h3>${e(x.titre)}</h3><p>${e(x.description)}</p>${tarif}</article>`).join("")}</div>
-</section>
-${apropos("Qui suis-je")}
-${demande("Votre séance")}
-${contact("Écrivez-moi", "Pour une question ou une idée, je vous réponds personnellement.")}
-${pied}`;
-    css = `
-h1,h2,h3,.logo{font-family:"EB Garamond",Georgia,serif;font-weight:400}
-.pc-haut{position:relative}
-header{position:absolute;left:0;right:0;top:0;z-index:20;background:transparent;color:#fff}
-header.dv-ombre{box-shadow:none}
-.logo{font-size:22px}header nav a{color:rgba(255,255,255,.88)}header nav a:hover{color:#fff}
-.pc-une{height:100vh;min-height:520px;background:#222}.pc-une img{object-position:var(--pos)}
-.pc-texte{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 6vw;align-items:end}
-.pc-texte h1{font-size:clamp(38px,4.6vw,68px);line-height:1.05}
-.pc-texte p{margin:0 0 18px;color:var(--doux);font-size:18px;max-width:28em}
-.pc-galerie{padding:0 max(5vw,16px) clamp(56px,7vw,112px);display:grid;gap:clamp(40px,7vw,110px)}
-.pc-large{aspect-ratio:16/9}.pc-moyenne{aspect-ratio:3/2;width:78%;justify-self:end}
-.pc-paire{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,5vw,80px);align-items:start;width:88%}
-.pc-paire figure{aspect-ratio:4/5}.pc-paire .bas{margin-top:clamp(40px,10vw,160px)}
-.pc-galerie .legende{margin-top:-20px}
-h2{font-size:clamp(34px,3.6vw,52px);margin-bottom:30px}
-.pc-colonnes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.pc-colonnes article{padding:4px 24px 0;border-left:1px solid var(--ligne);display:grid;gap:10px;align-content:start}
-.pc-colonnes article:first-child{padding-left:0;border-left:0}
-.pc-colonnes h3{font-size:24px}.pc-colonnes p{margin:0;color:var(--doux);font-size:16px}
-@media(max-width:820px){.pc-une{height:78vh}.pc-texte{grid-template-columns:1fr}.pc-paire,.pc-moyenne{width:100%}
-  .pc-colonnes{grid-template-columns:1fr 1fr;gap:28px 0}.pc-colonnes article:nth-child(3){padding-left:0;border-left:0}}`;
   } else if (m === 2) {
     // « Planche » : fond sombre, esprit planche contact.
     const g = repartir(galerie, ["haute", "haute", "haute", "haute", "haute", "haute"]);
