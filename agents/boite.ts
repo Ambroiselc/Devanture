@@ -24,7 +24,7 @@ import {
 } from "./lib/boite.ts";
 import { assemblerReponse, MODELE, traiterMessage, type Categorie } from "./lib/redaction-reponse.ts";
 import { phrasesTropLongues } from "./lib/style.ts";
-import { lireBoites, releverBoites } from "./lib/boites-envoi.ts";
+import { lireBoites, PREFIXE_COPIE, releverBoites } from "./lib/boites-envoi.ts";
 import { ajouterResume } from "./lib/sortie-publique.ts";
 import { humaniser } from "./lib/humain.ts";
 
@@ -170,6 +170,41 @@ async function rattraperStop(sql: Sql, taskId: string | null): Promise<number> {
   return n;
 }
 
+/**
+ * 15/12 (demande de Broise : un photographe qui demandait par e-mail à être appelé n'était pas dans le bandeau jaune
+ * des intéressés, qui ne montrait que les clics « Ce site m'intéresse ») : une réponse « intéressé » ou « rendez-vous »
+ * d'un prospect connu entre aussi dans maquette_interets (message « Par e-mail : … », numéro de la fiche), déjà
+ * « notifié » (pas d'alerte : la copie du message est déjà dans Gmail). Une seule ligne par message, rejouable.
+ */
+async function signalerInteret(sql: Sql, messageId: string): Promise<boolean> {
+  if (SIMULATION) return false;
+  const [m] = await sql<{ prospect_id: string; body_text: string | null; created_at: Date }[]>`
+    select prospect_id, body_text, created_at from public.mailbox_messages where id = ${messageId} and prospect_id is not null`;
+  if (!m) return false;
+  const [w] = await sql<{ id: string }[]>`select id from public.websites where prospect_id = ${m.prospect_id} and kind = 'demo'
+                                          order by (status <> 'archive') desc, created_at desc limit 1`;
+  if (!w) return false;
+  const texte = `Par e-mail : ${sansCitation(m.body_text ?? "").replace(/\s+/g, " ").trim()}`.slice(0, 1000);
+  const ajoute = await sql`
+    insert into public.maquette_interets (website_id, prospect_id, cree_le, telephone, message, notifie_le)
+    select ${w.id}, ${m.prospect_id}, ${m.created_at}, nullif(left(regexp_replace(coalesce(p.phone, ''), '[^0-9+ .()-]', '', 'g'), 30), ''),
+           ${texte}, now()
+    from public.prospects p where p.id = ${m.prospect_id} and p.status not in ('refuse', 'ecarte', 'client')
+      and not exists (select 1 from public.maquette_interets i where i.prospect_id = ${m.prospect_id} and i.cree_le >= ${m.created_at})
+    returning id`;
+  return ajoute.length > 0;
+}
+
+/** Rattrapage (15/12) : les réponses « intéressé » / « rendez-vous » des 14 derniers jours, à chaque passage. */
+async function rattraperInterets(sql: Sql): Promise<number> {
+  const ids = await sql<{ id: string }[]>`select id from public.mailbox_messages
+    where direction = 'entrant' and prospect_id is not null and category in ('interesse', 'rendez_vous')
+      and created_at > now() - interval '14 days' order by created_at`;
+  let n = 0;
+  for (const { id } of ids) if (await signalerInteret(sql, id)) n++;
+  return n;
+}
+
 async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
   const recus = await sql<Recu[]>`
     select id, from_email, from_name, to_email, subject, body_text, message_id, in_reply_to, references_ids, attachments,
@@ -186,6 +221,13 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
     const de = m.from_name ? `${m.from_name} <${m.from_email}>` : m.from_email ?? "inconnu";
     try {
       // 0) Alerte interne de Devanture (13/11, agents/interets.ts : « artisan intéressé ») : pas un artisan.
+      // 0 a) Copie (15/12) d'un message reçu dans une boîte d'envoi, envoyée à Gmail : l'original est déjà dans « Reçus ».
+      if (m.from_email && /^alertes@/i.test(m.from_email) && (m.subject ?? "").startsWith(PREFIXE_COPIE)) {
+        await sql`update public.mailbox_messages set status = 'ignore', category = 'automatique', prospect_id = null,
+                  summary = 'Copie pour Gmail d''un message reçu dans une boîte d''envoi (l''original est dans Reçus).' where id = ${m.id}`;
+        bilan.ignores++;
+        continue;
+      }
       if (m.from_email && /^alertes@/i.test(m.from_email) && /devanture-artisans\.fr$/i.test(m.from_email)) {
         // 27/11 : rangée dans « Reçus » (à regarder) et plus dans « Spam et absences », pour ne pas la rater.
         await sql`update public.mailbox_messages set status = 'a_traiter', category = 'automatique', prospect_id = null,
@@ -298,6 +340,7 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
       if (p && ["interesse", "rendez_vous"].includes(t.categorie) && !["client", "refuse"].includes(p.status)) {
         await sql`update public.prospects set status = 'interesse' where id = ${p.id}`;
       }
+      if (p && ["interesse", "rendez_vous"].includes(t.categorie)) await signalerInteret(sql, m.id);
       // 7/12 : un refus (« pas intéressé ») ou un STOP passe la fiche en « refusé » TOUT DE SUITE : plus d'appel proposé,
       // plus de relance, même si la réponse de politesse attend la relecture de Broise (photographes et coachs). L'adresse
       // de la fiche passe en opposition une fois cette réponse partie, ou tout de suite s'il n'y a pas de réponse (plus bas).
@@ -540,6 +583,9 @@ async function main() {
       from public.mailbox_messages`;
     // Rattrapage des STOP mal rangés (5/11), à chaque passage, même sans nouveau message.
     const rattrapes = await rattraperStop(sql, null);
+    // Intéressés par e-mail (15/12) dans le bandeau jaune de la vue d'ensemble.
+    const interets = await rattraperInterets(sql).catch((err) => { console.log(`Intéressés par e-mail : ${(err as Error).message}`); return 0; });
+    if (interets) console.log(`${interets} réponse(s) intéressée(s) ajoutée(s) au bandeau des intéressés.`);
     bilan.stop += rattrapes;
     if (nouveaux === 0 && valides === 0) {
       if (rattrapes) console.log(`${rattrapes} STOP mal rangé(s) rattrapé(s) et ajouté(s) à la liste d'opposition.`);
