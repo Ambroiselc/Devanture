@@ -25,7 +25,7 @@ export const etapes: Record<EtapeClient, Etape> = {
   domaine_achete: { label: "Domaine acheté", tone: "warning", qui: "Claude",
     faire: "Une fois le domaine actif sur Cloudflare (serveurs DNS recopiés chez OVH), bouton « Mettre en ligne » : Pedro relie le site au domaine et passe la fiche à « En ligne ». Le client doit cliquer sur l'e-mail de vérification de l'AFNIC." },
   en_ligne: { label: "En ligne", tone: "success", qui: "Broise",
-    faire: "L'abonnement tourne depuis la commande (19 € ou 29 €/mois). Pro : créer la fiche Google du client, brancher l'acompte en ligne (paiement Stripe de Cal.com) et noter le bilan mensuel." },
+    faire: "L'abonnement tourne depuis la commande (19 € ou 29 €/mois). Pro : se faire ajouter comme gestionnaire de la fiche Google du client (il en a déjà une), la tenir à jour (photos, horaires, 1 publication/mois, réponses aux avis), brancher l'acompte en ligne (paiement Stripe de Cal.com) et noter le bilan mensuel." },
   abonne: { label: "Abonné", tone: "success", qui: "Broise",
     faire: "Rien d'autre : modifications à la demande (1 par mois en Essentiel, sans limite en Pro, sous 48 h). Demander un avis Google au bout de 2 semaines, sans rien offrir en échange (interdit par Google)." },
   abandonne: { label: "Abandonné", tone: "muted", qui: "Broise",
