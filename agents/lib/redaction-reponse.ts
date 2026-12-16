@@ -4,7 +4,7 @@
 import { httpClaude } from "./http.ts";
 import { coutEur, MODELE } from "./haiku.ts";
 import { STYLE_SIMPLE } from "./style.ts";
-import { liensPourInes, texteLancementInes } from "./paiement.ts";
+import { CONTENU_INDEPENDANT, liensPourInes, liensPourInesIndependant, PRIX_INDEPENDANT, texteLancementInes } from "./paiement.ts";
 import { estIndependant } from "./cible.ts";
 
 export const CATEGORIES = [
@@ -108,18 +108,31 @@ const OUTIL = {
 };
 
 /** 27/11 (décision de Broise : la réservation en ligne fait partie de l'offre des indépendants) : même consigne, mais
- *  vocabulaire des photographes et des coachs, et pas d'arguments d'artisans (devis, zone d'intervention, bouton d'appel). */
-const SYSTEME_INDEPENDANT = SYSTEME
-  .replace("crée des sites web pour les artisans du bâtiment et du jardin (métropole lilloise, puis toute la France).",
-    "crée des sites web pour les indépendants (en ce moment les photographes et les coachs sportifs) et les artisans, partout en France, entièrement à distance.")
-  .replace("Devanture a écrit à des artisans en leur montrant une maquette gratuite de leur futur site (deux styles : un sobre, un chaleureux).",
-    "Devanture a écrit à ce photographe ou à ce coach en lui montrant une maquette gratuite de son futur site, avec la réservation en ligne de ses séances.")
-  .replace("- Formule Essentiel : une page complète (bouton d'appel, formulaire de demande de devis, zone d'intervention, galerie de 10 photos, avis Google affichés), fiche Google créée, 1 modification par mois.",
-    "- Formule Essentiel : une page complète (ses prestations, la réservation en ligne de ses séances, une galerie de 10 photos, ses avis Google affichés), fiche Google créée, 1 modification par mois.")
-  .replace("- Formule Pro : tout l'Essentiel, jusqu'à 5 pages (une par prestation), galerie sans limite,",
-    "- Formule Pro : tout l'Essentiel, jusqu'à 5 pages (une par type de séance ou de prestation), galeries sans limite de photos,")
-  .replace("- Tout se fait à distance, par e-mail ; un appel est possible si l'artisan le demande.",
-    "- La réservation en ligne est incluse dans les deux formules : le client choisit sa séance et son créneau, et reçoit la confirmation ; l'indépendant voit les réservations dans son agenda.\n- Tout se fait à distance, par e-mail ; un appel est possible si la personne le demande.\n- Pour un photographe, la formule Pro est souvent plus adaptée (une galerie par type de séance) : tu peux le dire, sans insister.\n- Ne parle jamais de devis, de chantier, de zone d'intervention ni d'artisan à un photographe ou à un coach.");
+ *  vocabulaire des photographes et des coachs. 16/12 (décision de Broise, refus « trop cher ») : UNE seule formule,
+ *  Indépendant, 0 € de création et ${PRIX_INDEPENDANT} €/mois sans engagement ; plus d'Essentiel ni de Pro pour eux. */
+const OFFRE_INDEPENDANT = `Ce que Devanture propose aux photographes et aux coachs (la réponse sera relue par Ambroise) :
+- Une seule formule, « Indépendant » : ${CONTENU_INDEPENDANT}.
+- Prix : ${PRIX_INDEPENDANT} € par mois, sans frais de création et sans engagement (préavis d'un mois). Le premier mois se paie à la commande, puis chaque mois. C'est souvent le prix d'un abonnement Wix ou Squarespace, mais le site est fait pour lui et tenu à jour par Ambroise.
+- La réservation en ligne est incluse : le client choisit sa séance et son créneau, et reçoit la confirmation ; l'indépendant voit les réservations dans son agenda.
+- Le nom de domaine n'est acheté qu'une fois le site validé ; il est enregistré au nom du client et lui est transféré gratuitement s'il arrête.
+- Il n'y a ni tarif de lancement, ni réduction, ni autre formule : n'en propose aucune.
+- Tout se fait à distance, par e-mail ; un appel est possible si la personne le demande.
+- Micro-entreprise, TVA non applicable (art. 293 B du CGI).
+- Ne parle jamais de devis, de chantier, de zone d'intervention ni d'artisan à un photographe ou à un coach.
+
+${liensPourInesIndependant()}
+
+`;
+const SYSTEME_INDEPENDANT = (() => {
+  const debut = SYSTEME.indexOf("Ce que Devanture propose");
+  const fin = SYSTEME.indexOf("1. categorie :");
+  if (debut < 0 || fin < 0) throw new Error("redaction-reponse.ts : repères de l'offre introuvables dans SYSTEME.");
+  return (SYSTEME.slice(0, debut) + OFFRE_INDEPENDANT + SYSTEME.slice(fin))
+    .replace("crée des sites web pour les artisans du bâtiment et du jardin (métropole lilloise, puis toute la France).",
+      "crée des sites web pour les indépendants (en ce moment les photographes et les coachs sportifs) et les artisans, partout en France, entièrement à distance.")
+    .replace("Devanture a écrit à des artisans en leur montrant une maquette gratuite de leur futur site (deux styles : un sobre, un chaleureux).",
+      "Devanture a écrit à ce photographe ou à ce coach en lui montrant une maquette gratuite de son futur site, avec la réservation en ligne de ses séances.");
+})();
 
 export async function traiterMessage(c: Contexte, consignes: string | null): Promise<Traitement> {
   const key = process.env.ANTHROPIC_API_KEY;

@@ -5,7 +5,7 @@ import { Badge, EmptyState, PageHeader, Panel } from "@/components/ui";
 import { creerClient, ignorerPaiement, lancerPedro, majClient, rattacherPaiement } from "@/app/clients-actions";
 import { Copier } from "@/components/copier";
 import { lienAccueil } from "@/agents/lib/accueil";
-import { LIENS_PAIEMENT } from "@/agents/lib/paiement";
+import { lienParCle } from "@/agents/lib/paiement";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { champsContenu, etapes, formules, ordreEtapes, paiements, type Client, type EtapeClient, type PaiementStripe } from "@/lib/clients";
@@ -281,7 +281,7 @@ export default async function ClientsPage({ searchParams }: {
           </p>
           <ul className="divide-y divide-line">
             {aRattacher.map((pay) => {
-              const lien = LIENS_PAIEMENT.find((l) => l.cle === pay.cle);
+              const lien = lienParCle(pay.cle);
               return (
                 <li key={pay.id} className="space-y-3 px-4 py-4 sm:px-5">
                   <p className="text-sm">

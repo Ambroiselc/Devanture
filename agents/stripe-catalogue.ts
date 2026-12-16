@@ -5,6 +5,7 @@
 // Prix (site vitrine et CGV) :
 //   Essentiel : 390 € de création + 19 €/mois, ou 0 € de départ et 55 €/mois sur 12 mois ;
 //   Pro       : 690 € de création + 39 €/mois, ou 0 € de départ et 99 €/mois sur 12 mois.
+//   Indépendant (16/12, photographes et coachs) : 0 € de création, 22 €/mois sans engagement, 1er mois à la commande.
 // Offre de lancement (5 premiers clients) : création à moitié prix (195 € / 345 €, prix à part),
 // ou 3 premiers mois à moitié prix avec 0 € de départ (code LANCEMENT, réservé à ces deux abonnements).
 //

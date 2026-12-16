@@ -12,6 +12,10 @@ import { jetonsReels, versVraiSite, type ContenuSiteIndependant } from "./site-i
 import { devinerGenre, type Genre } from "./genre.ts";
 import { humaniserContenu } from "./humain.ts";
 import { avecVisionneuse } from "./visionneuse.ts";
+import type { PhotoDuSite } from "./photos-site.ts";
+
+/** 16/12 : nombre de photos du site actuel qu'il faut au moins pour remplacer les photos d'illustration (photos-site.ts). */
+export const PHOTOS_SITE_MIN = 5;
 
 export type MetierIndependant = "Photographe" | "Coach sportif";
 
@@ -37,6 +41,9 @@ export interface ContenuIndependant {
   habillage?: HabillageIndep;
   /** 27/11 : site définitif (Pedro) : photos, réservation et contact du client. Absent = maquette. */
   reel?: ReelIndependant;
+  /** 16/12 (décision de Broise) : photographes, photos reprises de son site actuel (agents/lib/photos-site.ts), affichées
+   *  à la place des photos d'illustration (sauf le portrait « À propos »). Absent ou trop peu = photos d'illustration. */
+  photosSite?: PhotoDuSite[];
 }
 
 /** Spécialités reconnues (27/11) : un coach mental ne doit pas voir que des photos de musculation. */
@@ -213,8 +220,34 @@ function avecPortrait(ph: string[], portrait: string): string[] {
   return [...ph.filter((id) => id !== portrait), portrait];
 }
 
+/** Repères des photos du site actuel, comme jetonsReels : [0] en-tête, galerie (7 cases au moins), puis le portrait. */
+function jetonsSite(photos: PhotoDuSite[], portrait: string): string[] {
+  const jetons = photos.map((p, i) => `site${p.hauteur > p.largeur * 1.05 ? "H" : "L"}${i}`);
+  const reste = jetons.slice(1);
+  const galerie: string[] = [];
+  while (galerie.length < 7) galerie.push(...reste);
+  return [jetons[0], ...galerie.slice(0, Math.max(7, reste.length)), portrait];
+}
+
+/** Photos du site actuel utilisables pour cette maquette (photographes, maquette seulement). */
+function photosSiteDe(c: ContenuIndependant): PhotoDuSite[] | null {
+  return !c.reel && c.metier === "Photographe" && (c.photosSite?.length ?? 0) >= PHOTOS_SITE_MIN ? c.photosSite! : null;
+}
+
+/** Repères « siteL3 » → l'adresse de la photo sur son site (16/12). Légendes « illustration » adaptées. */
+function avecPhotosDuSite(html: string, photos: PhotoDuSite[]): string {
+  return html
+    .replace(/src="https:\/\/images\.unsplash\.com\/photo-site[HL](\d+)\?[^"]*"/g,
+      (_, n: string) => `src="${e(photos[Number(n)]?.url ?? "")}" referrerpolicy="no-referrer"`)
+    .replace(/Photos d'illustration : vos propres photos prendront leur place\./g, "J'ai repris quelques photos de votre site actuel pour vous montrer le rendu.")
+    .replace(/<figcaption>Photo d'illustration\.<\/figcaption>/g, "")
+    .replace(/alt="Photo d'illustration( \d+| : [^"]*)"/g, (_, s: string) => `alt="Photo${s.startsWith(" :") ? s : ""}"`);
+}
+
 export function renderIndependant(c: ContenuIndependant): string {
-  const html = avecCadrage(renderIndependantSansCadrage(c));
+  const duSite = photosSiteDe(c);
+  const brut = renderIndependantSansCadrage(c);
+  const html = avecCadrage(duSite ? avecPhotosDuSite(brut, duSite) : brut);
   const page = c.reel ? versVraiSite(html, c as ContenuSiteIndependant) : html;
   // 1/12 (demande de Broise) : photographes, un clic sur une photo du portfolio l'agrandit (maquette ET vrai site).
   return c.metier === "Photographe" ? avecVisionneuse(page) : page;
@@ -229,9 +262,13 @@ function renderIndependantSansCadrage(c: ContenuIndependant): string {
   // photographes et le yoga, homme pour les coachs. Elle va en dernier (= case « À propos ») et sort de la galerie.
   const genre = devinerGenre(c.nom, c.email, [c.apropos, c.intro, c.accroche]) ?? (c.metier === "Photographe" || spe === "yoga" ? "f" : "m");
   // Site définitif (27/11) : repères des photos du client à la place des photos d'illustration (site-independant.ts).
-  const ph = c.reel ? jetonsReels(c.reel) : avecPortrait(PHOTOS_INDEPENDANTS[spe], portraitPour(c.metier, spe, genre, c.nom));
+  const duSite = photosSiteDe(c);
+  const ph = c.reel ? jetonsReels(c.reel)
+    : duSite ? jetonsSite(duSite, portraitPour(c.metier, spe, genre, c.nom))
+    : avecPortrait(PHOTOS_INDEPENDANTS[spe], portraitPour(c.metier, spe, genre, c.nom));
   // Photos en hauteur de secours pour les cases larges (deux côte à côte) : jamais celle d'« À propos ».
   const reserveDuo = c.reel ? ph.filter((id) => estEnHauteur(id))
+    : duSite ? ph.slice(0, -1).filter((id) => estEnHauteur(id))
     : [ph[0], ...SPECIALITES[c.metier].filter((x) => x !== spe).flatMap((x) => PHOTOS_INDEPENDANTS[x])]
       .filter((id) => id !== ph[ph.length - 1]);
   const jours = prochainsJours();

@@ -3,8 +3,8 @@
 // comme tout e-mail ; envoyée en priorité, depuis la même boîte, dans le même fil (« Re: » + en-têtes de réponse).
 // Texte fixe, sans IA : court, poli, avec une sortie facile (« non merci »).
 import type { Sql } from "./db.ts";
-import { assemblerEmail, LIEN_DEMO } from "./redaction-email.ts";
-import { METIERS_INDEPENDANTS } from "./cible.ts";
+import { assemblerEmail, avecLignePrix, LIEN_DEMO } from "./redaction-email.ts";
+import { estIndependant, METIERS_INDEPENDANTS } from "./cible.ts";
 
 export const JOURS_AVANT_RELANCE = 6;
 /**
@@ -21,8 +21,8 @@ export function objetRelance(objet: string): string {
   return /^re\s*:/i.test(objet.trim()) ? objet.trim() : `Re: ${objet.trim()}`;
 }
 
-export function texteRelance(entreprise: string): string {
-  return [
+export function texteRelance(entreprise: string, independant = false): string {
+  const texte = [
     "Bonjour,",
     "",
     `Je me permets de revenir vers vous au sujet de la maquette de site que j'ai préparée pour ${entreprise}.`,
@@ -33,6 +33,8 @@ export function texteRelance(entreprise: string): string {
     "",
     "Si ce n'est pas le moment, aucun souci : répondez simplement « non merci » et je ne vous écrirai plus.",
   ].join("\n");
+  // 16/12 (décision de Broise) : photographes et coachs, le prix est redit sous le lien.
+  return independant ? avecLignePrix(texte) : texte;
 }
 
 /**
@@ -68,6 +70,7 @@ interface ARelancer {
   name: string;
   email: string;
   email_source: string | null;
+  category: string | null;
 }
 
 /**
@@ -90,7 +93,7 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
               and r.sent_at is null and r.status in ('brouillon', 'a_valider', 'valide')
               and o.sent_at < ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_FIN_RELANCE_INDEPENDANTS})) at time zone 'Europe/Paris')`;
   const dues = await sql<ARelancer[]>`
-    select e.id, e.prospect_id, e.campaign_id, e.website_id, e.subject, e.sender, p.name, p.email, p.email_source
+    select e.id, e.prospect_id, e.campaign_id, e.website_id, e.subject, e.sender, p.name, p.email, p.email_source, p.category
     from public.emails e
     join public.prospects p on p.id = e.prospect_id
     where e.relance_de is null and e.status = 'envoye' and e.sent_at is not null
@@ -116,7 +119,7 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
   let n = 0;
   for (const e of dues) {
     const parResend = !e.sender || e.sender === "resend";
-    const corps = assemblerEmail(parResend ? texteRelanceNouvelleAdresse(e.name) : texteRelance(e.name), signature, e.email, e.email_source);
+    const corps = assemblerEmail(parResend ? texteRelanceNouvelleAdresse(e.name) : texteRelance(e.name, estIndependant(e.category)), signature, e.email, e.email_source);
     const r = await sql`
       insert into public.emails (prospect_id, campaign_id, website_id, subject, body, status, relance_de, with_image, is_demo)
       values (${e.prospect_id}, ${e.campaign_id}, ${e.website_id}, ${parResend ? objetSansRe(e.subject) : objetRelance(e.subject)}, ${corps}, 'a_valider',

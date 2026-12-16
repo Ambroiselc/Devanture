@@ -30,7 +30,7 @@ export const OFFRE_LANCEMENT_CONTREPARTIE =
 /** Formule Indépendant (16/12, décision de Broise) : prix mensuel, en euros. À changer AUSSI dans agents/stripe-catalogue.ts. */
 export const PRIX_INDEPENDANT = 22;
 /** Lien Stripe de production de la formule Indépendant (résumé du workflow « Stripe — catalogue »). */
-const LIEN_INDEPENDANT = "https://buy.stripe.com/A_RECOPIER";
+const LIEN_INDEPENDANT = "https://buy.stripe.com/6oUbJ1gEn2MybDI4abbo408";
 
 /** Ce que comprend la formule Indépendant, en une phrase (Inès, fiche d'appel, Valérie). */
 export const CONTENU_INDEPENDANT =
@@ -38,6 +38,11 @@ export const CONTENU_INDEPENDANT =
 
 /** La phrase de prix des photographes et coachs (premier e-mail, relance, appel). */
 export const PHRASE_PRIX_INDEPENDANT = `${PRIX_INDEPENDANT} € par mois, sans frais de création et sans engagement`;
+
+/** 16/12 (décision de Broise : annoncer le prix tout de suite, pour ne plus avoir la surprise à l'appel) : ligne ajoutée
+ *  PAR LE CODE sous le lien de la maquette, dans le premier e-mail et la relance des photographes et coachs.
+ *  Coco l'accepte telle quelle (agents/lib/coco.ts) : ne la changer qu'ici. */
+export const LIGNE_PRIX_INDEPENDANT = `Si elle vous plaît, le site complet revient à ${PHRASE_PRIX_INDEPENDANT}.`;
 
 export interface LienPaiement {
   cle: string;
@@ -91,12 +96,19 @@ export function liensPourInes(): string {
   ].join("\n");
 }
 
+/** Le lien d'après la clé lue chez Stripe. 16/12 : les liens portent en métadonnée « lien_<prix> » (stripe-catalogue.ts),
+ *  pas la clé de LIENS_PAIEMENT : on enlève « lien_ », et « independant_22 » (prix) = « independant ». */
+export function lienParCle(cle: string | null | undefined): LienPaiement | undefined {
+  const c = (cle ?? "").replace(/^lien_/, "").replace(/^independant_\d+$/, "independant");
+  return LIENS_PAIEMENT.find((x) => x.cle === c);
+}
+
 /** Ce qu'un paiement veut dire, d'après la clé de son lien (relève des paiements, page Clients). */
 export function infosLien(cle: string | null | undefined):
   | { type: "commande"; formule: "essentiel" | "pro"; paiement: "creation" | "sans_frais"; lancement: boolean }
   | { type: "abonnement"; formule: "essentiel" | "pro" }
   | null {
-  const l = LIENS_PAIEMENT.find((x) => x.cle === cle);
+  const l = lienParCle(cle);
   if (!l) return null;
   const formule = l.formule === "Pro" ? "pro" : "essentiel";
   if (l.cle.endsWith("_mensuel")) return { type: "abonnement", formule };

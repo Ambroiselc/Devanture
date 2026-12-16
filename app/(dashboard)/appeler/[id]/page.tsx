@@ -7,7 +7,7 @@ import Lien from "@/components/lien";
 import { Badge, PageHeader, Panel } from "@/components/ui";
 import { VisitesMaquette } from "@/components/visites-maquette";
 import { noterAppel } from "@/app/appel-actions";
-import { OFFRE_LANCEMENT_JUSQU_AU, OFFRE_LANCEMENT_OUVERTE } from "@/agents/lib/paiement";
+import { CONTENU_INDEPENDANT, OFFRE_LANCEMENT_JUSQU_AU, OFFRE_LANCEMENT_OUVERTE, PHRASE_PRIX_INDEPENDANT, PRIX_INDEPENDANT } from "@/agents/lib/paiement";
 import { aAppeler, dateAppel, lignesAppel, telAffiche, telLien, type AAppeler } from "@/lib/a-appeler";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -96,7 +96,9 @@ function Script({ a }: { a: AAppeler }) {
   const services = a.services.map((s) => s.toLowerCase());
   const autres = a.zone.filter((c) => c && c !== a.ville).slice(0, 3);
   const site = a.siteActuel?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
-  const lancement = OFFRE_LANCEMENT_OUVERTE;
+  const indep = estIndependant(a.metier);
+  // 16/12 (décision de Broise) : photographes et coachs = formule Indépendant seule, sans tarif de lancement.
+  const lancement = OFFRE_LANCEMENT_OUVERTE && !indep;
   const { messagerie, rappel } = contexteAppels(a.notes);
   const emailEnvoye = <>{jour(premier?.sent_at)} par e-mail une maquette de site faite pour vous{relance ? ", puis un petit rappel" : ""}</>;
 
@@ -150,6 +152,12 @@ function Script({ a }: { a: AAppeler }) {
         </Etape>
 
         <Etape n={4} titre="Présenter l'offre (seulement s'il est réceptif)">
+          {indep ? (
+            <Dire aide="Une seule formule pour les photographes et les coachs : pas d'Essentiel, pas de Pro, pas de tarif de lancement.">
+              C&apos;est très simple : {CONTENU_INDEPENDANT}. C&apos;est {PHRASE_PRIX_INDEPENDANT}, souvent le prix d&apos;un abonnement Wix,
+              sauf que le site est fait pour vous et que je m&apos;occupe de tout. Le nom de domaine est à votre nom.
+            </Dire>
+          ) : (
           <Dire aide={<>Seulement si on te le demande, la formule Pro : jusqu&apos;à 5 pages, fiche Google suivie, 2 modifications par mois, {lancement ? "345 € au lieu de 690 €" : "690 €"} puis 39 €/mois (ou 0 € de départ et 99 €/mois sur 12 mois).</>}>
             Le plus simple, c&apos;est la formule Essentiel : votre site complet avec un bouton d&apos;appel, un formulaire de demande de devis,
             vos photos de chantiers, et je vous crée votre fiche Google.{" "}
@@ -160,6 +168,7 @@ function Script({ a }: { a: AAppeler }) {
             Le nom de domaine est à votre nom.
             {lancement ? <> En échange du tarif de lancement, je vous demande juste de pouvoir montrer votre site en exemple.</> : null}
           </Dire>
+          )}
           <ReponseAppel prospectId={a.prospectId} question="Sa réaction à l'offre et aux prix" />
         </Etape>
 
@@ -179,6 +188,7 @@ function Script({ a }: { a: AAppeler }) {
 }
 
 function Objections({ a }: { a: AAppeler }) {
+  const indep = estIndependant(a.metier);
   return (
     <Panel title="S'il dit…">
       <div className="divide-y divide-line">
@@ -189,10 +199,17 @@ function Objections({ a }: { a: AAppeler }) {
           </Dire>
         </Objection>
         <Objection q="C'est combien ?">
+          {indep ? (
+            <Dire aide="Réponds franchement et tout de suite : esquiver le prix renforce la méfiance.">
+              {PRIX_INDEPENDANT} € par mois, tout compris : la création, la réservation en ligne, le nom de domaine, l&apos;hébergement et une modification par mois.
+              Rien à payer au départ, et c&apos;est sans engagement.
+            </Dire>
+          ) : (
           <Dire aide="Réponds franchement et tout de suite : esquiver le prix renforce la méfiance.">
             Formule Essentiel : {OFFRE_LANCEMENT_OUVERTE ? `195 € de création au lieu de 390, c'est mon tarif de lancement jusqu'au ${OFFRE_LANCEMENT_JUSQU_AU}` : "390 € de création"}, puis 19 € par mois sans engagement.
             Ou 0 € de départ et 55 € par mois pendant un an.
           </Dire>
+          )}
         </Objection>
         <Objection q="Vous avez d'autres clients ? Je peux voir des sites que vous avez faits ?">
           <Dire aide="Ne mens jamais et n'invente aucun client : dis-le avec assurance, sans t'excuser. Ta preuve, c'est sa maquette : elle est déjà faite pour lui.">
@@ -353,7 +370,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
   const photographe = a.metier === "Photographe";
   const prenom = prenomDe(fil, a.nom);
   const { formule, appel, tarifsEnvoyes, tarifsDemandes } = lireFil(fil);
-  const lancement = OFFRE_LANCEMENT_OUVERTE;
+  const lancement = OFFRE_LANCEMENT_OUVERTE && !indep;
   const dernierLui = [...fil].reverse().find((m) => m.direction === "entrant");
   const services = a.services.map((s) => s.toLowerCase());
   const site = a.siteActuel?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -398,7 +415,9 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
             {!tarifsEnvoyes && !formule && tarifsDemandes && <> Il les a demandés : s&apos;il y revient dès le début, réponds tout de suite (étape 5) au lieu de le faire attendre.</>}
           </>}>
             {spontane && <>Merci. Vous m&apos;aviez dit qu&apos;un appel en soirée vous allait, alors j&apos;ai tenté ma chance. </>}
-            {formule === "Essentiel"
+            {indep && (formule || tarifsEnvoyes)
+              ? <>Je vous avais donné mon tarif : {PHRASE_PRIX_INDEPENDANT}. </>
+              : formule === "Essentiel"
               ? <>On avait parlé de la formule Essentiel : {essentiel}, puis 19 € par mois sans engagement. </>
               : formule === "Pro"
                 ? <>Vous aviez regardé la formule Pro : {pro}, puis 39 € par mois sans engagement. </>
@@ -464,7 +483,20 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
           <ReponseAppel prospectId={a.prospectId} question="Sa réaction, ce qu'il veut voir sur son site" />
         </Etape>
 
-        <Etape n={5} titre={formule || tarifsEnvoyes ? "Choisir la formule ensemble" : "Donner les tarifs et choisir la formule"}>
+        <Etape n={5} titre={indep ? (formule || tarifsEnvoyes ? "Redire le prix et vérifier que ça lui va" : "Donner le prix") : formule || tarifsEnvoyes ? "Choisir la formule ensemble" : "Donner les tarifs et choisir la formule"}>
+          {indep ? (
+            <>
+              <Dire aide="16/12 (Broise) : une seule formule pour les photographes et les coachs. Ne propose aucune réduction.">
+                C&apos;est une seule formule, très simple : {CONTENU_INDEPENDANT}. C&apos;est {PHRASE_PRIX_INDEPENDANT}.
+                {site ? <> C&apos;est à peu près ce que coûte un abonnement Wix ou Squarespace, sauf que le site est fait pour vous et que je m&apos;occupe de tout.</> : null}
+                {" "}Qu&apos;est-ce que vous en pensez ?
+              </Dire>
+              <Dire aide="Puis tais-toi et laisse-le répondre.">
+                Le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
+              </Dire>
+            </>
+          ) : (
+          <>
           <Dire aide={<>
             {photographe && <>Pour un photographe, la Pro est souvent la plus adaptée (une page et une galerie par type de séance) : dis-le une fois, sans insister. </>}
             S&apos;il veut ne rien avancer : 0 € de départ, puis 55 €/mois (Essentiel) ou 99 €/mois (Pro) pendant 12 mois{lancement ? ", avec le code LANCEMENT : 3 premiers mois à moitié prix" : ""}.
@@ -479,6 +511,8 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
           <Dire aide="Puis tais-toi et laisse-le choisir.">
             Dans les deux cas c&apos;est sans engagement, le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
           </Dire>
+          </>
+          )}
           <ReponseAppel prospectId={a.prospectId} question="Formule choisie, et ce qu'il dit des tarifs" placeholder="Ex. : Essentiel sans avance, trouve le mensuel un peu cher…" />
         </Etape>
 
@@ -488,7 +522,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
             {lancement ? <> — version <b>« lancement »</b></> : null} (carte « Liens de paiement » de la boîte mail). Puis enregistre le résultat en bas de page.
             Dès qu&apos;il a payé, il reçoit la page d&apos;accueil où il dépose ses photos{indep ? ", ses tarifs et le lien de son agenda de réservation" : ""}.
           </>}>
-            Parfait. Je vous envoie ce soir un e-mail avec le récapitulatif et le lien pour régler la création. Dès que c&apos;est fait, vous recevez un lien pour m&apos;envoyer
+            Parfait. Je vous envoie ce soir un e-mail avec le récapitulatif et le lien pour régler {indep ? "le premier mois" : "la création"}. Dès que c&apos;est fait, vous recevez un lien pour m&apos;envoyer
             vos photos{indep ? ", vos tarifs si vous voulez les afficher, et vos horaires de séances" : ", votre logo et vos horaires"}. Je prépare le site, je vous l&apos;envoie,
             et on le met en ligne quand il vous plaît. Ça vous va ?
           </Dire>
@@ -551,7 +585,7 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
         <Objection q="Je peux arrêter quand je veux ?">
           <Dire>
             Oui : l&apos;abonnement est sans engagement, vous arrêtez quand vous voulez. Le nom de domaine est à votre nom et je vous le transfère gratuitement si vous partez.
-            Seule exception : la formule à 0 € de départ, qui est sur 12 mois.
+            {indep ? null : <>Seule exception : la formule à 0 € de départ, qui est sur 12 mois.</>}
           </Dire>
         </Objection>
         <Objection q="Ça prend combien de temps ?">
@@ -561,15 +595,24 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
         </Objection>
         <Objection q="Pourquoi payer tous les mois ?">
           <Dire aide="15/12 (Broise) : les tarifs doivent être clairs pendant l'appel. Réponds simplement, avec ce que l'abonnement paie vraiment.">
-            Le mois paie tout ce qui fait tourner le site : l&apos;hébergement, le nom de domaine, la sécurité, et vos modifications, une par mois
-            en Essentiel, deux en Pro. Vous n&apos;avez rien à gérer. Et c&apos;est sans engagement : vous arrêtez quand vous voulez.
+            {indep
+              ? <>Il n&apos;y a pas de frais de création : le mois paie le site lui-même, l&apos;hébergement, le nom de domaine, la réservation en ligne et une modification par mois.</>
+              : <>Le mois paie tout ce qui fait tourner le site : l&apos;hébergement, le nom de domaine, la sécurité, et vos modifications, une par mois
+            en Essentiel, deux en Pro.</>} Vous n&apos;avez rien à gérer. Et c&apos;est sans engagement : vous arrêtez quand vous voulez.
           </Dire>
         </Objection>
         <Objection q="C'est un peu cher pour moi">
+          {indep ? (
+            <Dire aide={`Ne baisse pas le prix (${PRIX_INDEPENDANT} €, c'est déjà le plancher). Compare avec ce qu'il paie, puis laisse-le réfléchir.`}>
+              Je comprends. C&apos;est à peu près le prix d&apos;un abonnement Wix ou Squarespace, sans frais de départ. La différence, c&apos;est que le site est fait pour vous,
+              avec la réservation en ligne, et que je fais les modifications à votre place. Et si ça ne vous plaît pas, vous arrêtez le mois suivant.
+            </Dire>
+          ) : (
           <Dire aide="Ne baisse pas le prix. Propose la formule sans avance, puis laisse-le choisir.">
             Je comprends. Si c&apos;est l&apos;avance qui gêne, il y a la formule sans rien à payer au départ : 55 € par mois pendant un an
             pour l&apos;Essentiel{OFFRE_LANCEMENT_OUVERTE ? <>, et avec le tarif de lancement les 3 premiers mois sont à moitié prix</> : null}.
           </Dire>
+          )}
         </Objection>
         <Objection q="Je paie comment ?">
           <Dire>Par carte ou par prélèvement, avec un lien de paiement sécurisé que je vous envoie par e-mail. Vous recevez une facture à chaque paiement.</Dire>
