@@ -55,8 +55,8 @@ export interface LienPaiement {
 
 /** Liens de production (workflow « Stripe — catalogue », 16/12). Les anciens liens sont désactivés par ce workflow. */
 export const LIENS_PAIEMENT: LienPaiement[] = [
-  { cle: "essentiel", formule: "Essentiel", titre: "Premier mois, puis chaque mois", prix: `${PRIX_ESSENTIEL} €/mois`, url: "https://buy.stripe.com/A_RECOPIER_ESSENTIEL" },
-  { cle: "pro", formule: "Pro", titre: "Premier mois, puis chaque mois", prix: `${PRIX_PRO} €/mois`, url: "https://buy.stripe.com/A_RECOPIER_PRO" },
+  { cle: "essentiel", formule: "Essentiel", titre: "Premier mois, puis chaque mois", prix: `${PRIX_ESSENTIEL} €/mois`, url: "https://buy.stripe.com/cNi6oHafZcn85fk5efbo409" },
+  { cle: "pro", formule: "Pro", titre: "Premier mois, puis chaque mois", prix: `${PRIX_PRO} €/mois`, url: "https://buy.stripe.com/4gM6oH3RB3QC0Z4367bo40a" },
 ];
 
 /** Texte pour le message système d'Inès : quel lien, et quand. */
