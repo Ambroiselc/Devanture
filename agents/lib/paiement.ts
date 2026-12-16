@@ -17,7 +17,7 @@ export const PRIX_PRO = 29;
 export const CONTENU_ESSENTIEL =
   "un site d'une page avec vos prestations, la réservation en ligne, une galerie jusqu'à 30 photos, une partie « à propos » et un formulaire de contact, le nom de domaine, l'hébergement et une modification par mois";
 export const CONTENU_PRO =
-  "tout l'Essentiel, plus une page par type de séance (jusqu'à 5) écrite pour ressortir sur Google, votre fiche Google créée et tenue à jour avec une publication par mois, un acompte payé en ligne à la réservation pour éviter les rendez-vous non honorés, des modifications sans limite faites sous 48 h, et un petit bilan chaque mois des visites et des réservations";
+  "tout l'Essentiel, plus une page par type de séance (jusqu'à 5) écrite pour ressortir sur Google, votre fiche Google (celle que vous avez déjà) tenue à jour : photos, horaires, une publication par mois et les réponses aux avis, un acompte payé en ligne à la réservation pour éviter les rendez-vous non honorés, des modifications sans limite faites sous 48 h, et un petit bilan chaque mois des visites et des réservations";
 
 /** « 19 € par mois », « 29 € par mois ». */
 export const PHRASE_PRIX_ESSENTIEL = `${PRIX_ESSENTIEL} € par mois`;

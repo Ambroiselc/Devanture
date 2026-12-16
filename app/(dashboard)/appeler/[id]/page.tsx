@@ -214,7 +214,7 @@ function Objections({ a }: { a: AAppeler }) {
         <Objection q={a.siteActuel ? "J'ai déjà un site" : "Je suis sur Facebook, ça suffit"}>
           <Dire>
             {a.siteActuel
-              ? <>Oui, j&apos;ai vu. La différence, c&apos;est que je m&apos;occupe de tout, y compris la fiche Google et les modifications chaque mois : vous n&apos;avez rien à gérer. Vous voulez que je vous dise ce que je changerais sur le vôtre ?</>
+              ? <>Oui, j&apos;ai vu. La différence, c&apos;est que je m&apos;occupe de tout, y compris votre fiche Google en Pro et les modifications chaque mois : vous n&apos;avez rien à gérer. Vous voulez que je vous dise ce que je changerais sur le vôtre ?</>
               : <>Facebook, c&apos;est bien pour ceux qui vous connaissent déjà. Quand quelqu&apos;un cherche un {(a.metier ?? "artisan").toLowerCase()} {a.ville ? <>à {a.ville}</> : <>près de chez lui</>} sur Google, il tombe sur des sites et des fiches Google, pas sur Facebook.</>}
           </Dire>
         </Objection>
@@ -454,7 +454,7 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
             <Dire aide="Rebondis sur ce qu'il vient de dire (Instagram, téléphone, site difficile à modifier…), pas sur une liste.">
               Concrètement, sur votre site, la personne voit vos {seance === "séance" ? "séances" : "séances"} et vos photos, choisit sa {seance} et son créneau, et réserve directement :
               vous recevez la réservation dans votre agenda, sans échanger dix messages.
-              {photographe ? " Chaque type de séance a sa galerie, avec vos vraies photos." : ""} Je crée aussi votre fiche Google, pour qu&apos;on vous trouve en cherchant
+              {photographe ? " Chaque type de séance a sa galerie, avec vos vraies photos." : ""} En Pro, je tiens aussi votre fiche Google à jour (photos, horaires, une publication par mois, réponses aux avis), pour qu&apos;on vous trouve en cherchant
               « {(a.metier ?? "").toLowerCase()} {a.ville ? `à ${a.ville}` : "près de chez moi"} ». Et je m&apos;occupe de tout : les modifications, c&apos;est par e-mail, je les fais pour vous.
             </Dire>
           ) : (
