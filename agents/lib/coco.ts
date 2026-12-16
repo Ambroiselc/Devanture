@@ -175,7 +175,7 @@ const SYSTEME_INDEPENDANT = `
 IMPORTANT : cet e-mail s'adresse à la NOUVELLE CIBLE de Devanture (26/11), pas à un artisan.
 - Le destinataire est photographe ou coach sportif, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
 - Il a déjà un site, sans réservation en ligne (Loïc l'a vérifié ; ses tarifs sont peut-être déjà sur son site). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
-- 16/12 (décision de Broise) : la phrase « ${LIGNE_PRIX_INDEPENDANT} » est ajoutée par le code sous le lien. Elle est vraie et voulue : ne la garde jamais pour ça, ne la modifie pas, garde-la telle quelle si tu corriges le texte.
+- 16/12 (test de Broise) : la phrase « ${LIGNE_PRIX_INDEPENDANT} » est ajoutée par le code sous le lien dans la moitié des e-mails. Elle est vraie et voulue : ne la garde jamais pour ça, ne la modifie pas, garde-la telle quelle si tu corriges le texte.
 - 16/12 : pour un photographe, la maquette peut montrer des photos reprises de son site actuel ; l'e-mail peut donc dire « j'ai repris quelques photos de votre site ». C'est vrai, ne le garde pas pour ça.
 - La maquette contient ses prestations, une galerie de photos d'illustration, une page « à propos » et un bloc de réservation en ligne (le client choisit prestation, jour et heure). « Réserver en ligne », « à toute heure », « sans attendre votre réponse » sont donc exacts.
 - Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.

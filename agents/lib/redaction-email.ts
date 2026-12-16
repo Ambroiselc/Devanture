@@ -27,6 +27,8 @@ export interface InfosEmail {
   remarque?: string | null;
   /** 16/12 : la maquette d'un photographe montre des photos reprises de son site actuel. */
   photosDuSite?: boolean;
+  /** 16/12 (test A/B de Broise) : ajouter la ligne de prix sous le lien (photographes et coachs du groupe « avec prix »). */
+  avecPrix?: boolean;
 }
 
 export interface RedactionEmail {
@@ -91,7 +93,7 @@ Règles :
 - Termine par UNE question simple, sur la maquette ou sur la réservation en ligne (par exemple « Ça vous ferait gagner du temps ? »), jamais sur un prix.
 - N'écris NI formule de politesse finale, NI signature, NI mention de désinscription : elles sont ajoutées automatiquement.
 - N'invente rien : pas de prix, pas de remise, pas de chiffres, pas de délai, pas de compliment sur des photos ou des avis que tu n'as pas vus.
-- N'écris jamais les mots « tarif », « prix », « euro » ni « € » : une phrase de prix fixe est ajoutée automatiquement juste sous le lien. N'en parle donc pas toi-même, et ne fais pas de phrase qui l'annonce.
+- N'écris jamais les mots « tarif », « prix », « euro » ni « € » : quand il le faut, une phrase de prix fixe est ajoutée automatiquement sous le lien. N'en parle donc pas toi-même, et ne fais pas de phrase qui l'annonce.
 - Pas de formules creuses (« booster votre visibilité », « n'hésitez pas », « dans un monde digital »).
 - Pas de formules floues qui renvoient à quelque chose que le destinataire ne connaît pas (« je voulais vous la montrer avant tout le reste », « avant toute chose », « en avant-première ») : chaque phrase doit se comprendre seule, sans contexte.
 - Objet : 30 à 60 caractères, concret, avec le nom de l'activité (par exemple « Une maquette de site pour Studio Lumière »), sans point d'exclamation.
@@ -197,7 +199,8 @@ export async function redigerEmail(a: InfosEmail, variante: Variante, consignes:
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   // 16/12 (décision de Broise) : photographes et coachs, le prix est annoncé dès le premier e-mail, sous le lien.
-  if (estIndependant(a.metier)) texte = avecLignePrix(texte);
+  // 16/12 (test A/B) : seulement pour le groupe « avec prix ».
+  if (estIndependant(a.metier) && a.avecPrix) texte = avecLignePrix(texte);
 
   return { objet, texte, tokensEntree, tokensSortie, coutEur: coutEur(tokensEntree, tokensSortie) };
 }

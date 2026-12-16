@@ -44,6 +44,16 @@ export const PHRASE_PRIX_INDEPENDANT = `${PRIX_INDEPENDANT} € par mois, sans f
  *  Coco l'accepte telle quelle (agents/lib/coco.ts) : ne la changer qu'ici. */
 export const LIGNE_PRIX_INDEPENDANT = `Si elle vous plaît, le site complet revient à ${PHRASE_PRIX_INDEPENDANT}.`;
 
+/** 16/12 (Broise : « 2 types d'e-mails, un avec le prix, un sans ») : test A/B. La moitié des photographes et coachs a le
+ *  prix dans le premier e-mail, l'autre non, tiré une fois pour toutes d'après l'identifiant du prospect (stable : une
+ *  réécriture demandée par Coco reste dans le même groupe). La relance suit le premier e-mail (prix s'il l'avait).
+ *  Résultat : colonne emails.avec_prix (migration 20261216000000, remplie par la base d'après le texte). */
+export function groupeAvecPrix(prospectId: string): boolean {
+  let h = 0;
+  for (const ch of prospectId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 2 === 0;
+}
+
 export interface LienPaiement {
   cle: string;
   formule: "Essentiel" | "Pro" | "Indépendant";

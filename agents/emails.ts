@@ -11,6 +11,7 @@
 // Lancement : page « Valérie » du tableau de bord, ou GitHub > Actions > « Valérie ».
 // Test sans Internet ni clés : DEVANTURE_SIMULATION=1 sur une base locale.
 // =====================================================================
+import { groupeAvecPrix } from "./lib/paiement.ts";
 import { parseArgs } from "node:util";
 import { connecter, type Sql } from "./lib/db.ts";
 import { MODELE } from "./lib/haiku.ts";
@@ -178,6 +179,7 @@ async function reecrire(sql: Sql, r: Reglages, signature: string) {
             siteActuel: p.current_website,
             raison: p.score_reason,
             photosDuSite: Boolean(p.photos_site),
+            avecPrix: groupeAvecPrix(p.id),
           },
           bEnC ? "C" : p.variant === "B" ? "C" : p.variant ?? "A",
           r.instructions,
@@ -325,6 +327,7 @@ async function main() {
             siteActuel: p.current_website,
             raison: p.score_reason,
             photosDuSite: Boolean(p.photos_site),
+            avecPrix: groupeAvecPrix(p.id),
             // 30/10 : remarque de Coco quand elle a renvoyé l'e-mail précédent à Valérie (ligne « [Coco] … » des notes).
             remarque: p.notes?.split("\n").filter((l) => l.startsWith("[Coco]")).pop()?.replace("[Coco]", "").trim() || null,
           },
