@@ -26,11 +26,16 @@ try {
     if (Date.now() > fin) { bilan.temps_ecoule = true; break; }
     bilan.lues++;
     const photos = await photosDuSite(w.site).catch(() => []);
-    if (!photos.length) { bilan.sans_assez++; continue; }
+    if (!photos.length) {
+      bilan.sans_assez++;
+      // Liste vide notée : la maquette garde ses photos d'illustration et n'est plus relue au passage suivant.
+      if (appliquer) await sql`update public.websites set content = content || ${sql.json({ photosSite: [] } as never)} where id = ${w.id} and content->'photosSite' is null`;
+      continue;
+    }
     bilan.avec_photos++;
     bilan.photos += photos.length;
     if (appliquer) {
-      await sql`update public.websites set content = content || ${sql.json({ photosSite: photos } as never)}, updated_at = now()
+      await sql`update public.websites set content = content || ${sql.json({ photosSite: photos } as never)}
                 where id = ${w.id} and content->'photosSite' is null`;
       bilan.ecrites++;
     }
