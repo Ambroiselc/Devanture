@@ -27,9 +27,21 @@ export const OFFRE_LANCEMENT_OUVERTE =
 export const OFFRE_LANCEMENT_CONTREPARTIE =
   "en échange, vous m'autorisez à montrer votre site en exemple";
 
+/** Formule Indépendant (16/12, décision de Broise) : prix mensuel, en euros. À changer AUSSI dans agents/stripe-catalogue.ts. */
+export const PRIX_INDEPENDANT = 22;
+/** Lien Stripe de production de la formule Indépendant (résumé du workflow « Stripe — catalogue »). */
+const LIEN_INDEPENDANT = "https://buy.stripe.com/A_RECOPIER";
+
+/** Ce que comprend la formule Indépendant, en une phrase (Inès, fiche d'appel, Valérie). */
+export const CONTENU_INDEPENDANT =
+  "un site complet avec vos prestations, la réservation en ligne de vos séances, une galerie jusqu'à 30 photos, une page « à propos » et un formulaire de contact, le nom de domaine, l'hébergement et une modification par mois";
+
+/** La phrase de prix des photographes et coachs (premier e-mail, relance, appel). */
+export const PHRASE_PRIX_INDEPENDANT = `${PRIX_INDEPENDANT} € par mois, sans frais de création et sans engagement`;
+
 export interface LienPaiement {
   cle: string;
-  formule: "Essentiel" | "Pro";
+  formule: "Essentiel" | "Pro" | "Indépendant";
   titre: string;
   prix: string;
   quand: "signature" | "mise_en_ligne"; // « signature » = à la commande
@@ -46,6 +58,9 @@ export const LIENS_PAIEMENT: LienPaiement[] = [
   { cle: "pro_mensuel", formule: "Pro", titre: "Abonnement sans engagement", prix: "39 €/mois", quand: "mise_en_ligne", lancement: false, url: "https://buy.stripe.com/cNi3cvdsbevg0Z49uvbo405" },
   { cle: "essentiel_sans_frais", formule: "Essentiel", titre: "0 € de départ (12 mois)", prix: "55 €/mois", quand: "signature", lancement: false, url: "https://buy.stripe.com/9B628r73NevgazEfSTbo406" },
   { cle: "pro_sans_frais", formule: "Pro", titre: "0 € de départ (12 mois)", prix: "99 €/mois", quand: "signature", lancement: false, url: "https://buy.stripe.com/bJe4gzafZgDogY2dKLbo407" },
+  // 16/12 (décision de Broise : « aucun client », refus « trop cher, mon site me coûte 7 €/mois ») : formule unique des
+  // photographes et coachs. 0 € de création, 22 €/mois sans engagement, 1er mois payé à la commande.
+  { cle: "independant", formule: "Indépendant", titre: "0 € de départ, sans engagement", prix: `${PRIX_INDEPENDANT} €/mois`, quand: "signature", lancement: false, url: LIEN_INDEPENDANT },
 ];
 
 /** Ligne « offre de lancement » du message système d'Inès (vide si l'offre est fermée). */
@@ -85,5 +100,17 @@ export function infosLien(cle: string | null | undefined):
   if (!l) return null;
   const formule = l.formule === "Pro" ? "pro" : "essentiel";
   if (l.cle.endsWith("_mensuel")) return { type: "abonnement", formule };
-  return { type: "commande", formule, paiement: l.cle.includes("sans_frais") ? "sans_frais" : "creation", lancement: l.lancement };
+  // Formule Indépendant : rangée « essentiel », « 0 € de départ » dans la fiche client (pas de nouvelle valeur en base).
+  return { type: "commande", formule, paiement: l.cle.includes("sans_frais") || l.cle === "independant" ? "sans_frais" : "creation", lancement: l.lancement };
+}
+
+/** Liens et règles d'Inès pour un photographe ou un coach : une seule formule. */
+export function liensPourInesIndependant(): string {
+  const l = LIENS_PAIEMENT.find((x) => x.cle === "independant")!.url;
+  return [
+    "Lien de paiement (à n'utiliser que si la personne veut CLAIREMENT commander ; la réponse sera relue par Ambroise) :",
+    `- Formule Indépendant, premier mois à payer maintenant (${PRIX_INDEPENDANT} €/mois, sans frais de création, sans engagement) : ${l}`,
+    "- Mets le lien seul sur sa ligne et ajoute : « En payant, vous acceptez les conditions générales : devanture-artisans.fr/cgv ».",
+    "- N'envoie JAMAIS à un photographe ou à un coach les liens des formules Essentiel ou Pro des artisans.",
+  ].join("\n");
 }

@@ -66,6 +66,8 @@ const PRODUITS = [
   { cle: "pro_mensuel", nom: "Abonnement Pro", description: "Hébergement, adresse du site, sécurité, fiche Google tenue à jour et 2 modifications par mois. Sans engagement, préavis d'un mois." },
   { cle: "essentiel_sans_frais", nom: "Essentiel — 0 € de départ", description: "Création comprise, 12 mois d'engagement, puis de mois en mois. Le site est à vous après 12 mois payés." },
   { cle: "pro_sans_frais", nom: "Pro — 0 € de départ", description: "Création comprise, 12 mois d'engagement, puis de mois en mois. Le site est à vous après 12 mois payés." },
+  // 16/12 (décision de Broise) : formule unique des photographes et coachs.
+  { cle: "independant", nom: "Site Indépendant", description: "Création comprise, réservation en ligne, nom de domaine, hébergement et 1 modification par mois. Sans engagement, préavis d'un mois." },
 ] as const;
 
 // Prix en centimes. « mensuel » = abonnement mensuel.
@@ -78,6 +80,7 @@ const PRIX = [
   { cle: "pro_mensuel", produit: "pro_mensuel", montant: 3900, nom: "Pro, par mois", mensuel: true },
   { cle: "essentiel_sans_frais", produit: "essentiel_sans_frais", montant: 5500, nom: "Essentiel 0 € de départ, par mois", mensuel: true },
   { cle: "pro_sans_frais", produit: "pro_sans_frais", montant: 9900, nom: "Pro 0 € de départ, par mois", mensuel: true },
+  { cle: "independant_22", produit: "independant", montant: 2200, nom: "Indépendant, 22 € par mois", mensuel: true },
 ] as const;
 
 const LIENS = [
@@ -89,6 +92,7 @@ const LIENS = [
   { cle: "lien_pro_mensuel", prix: "pro_mensuel", titre: "Pro — abonnement (à la mise en ligne)" },
   { cle: "lien_essentiel_sans_frais", prix: "essentiel_sans_frais", titre: "Essentiel 0 € de départ (à la mise en ligne ; code LANCEMENT possible)", code: true },
   { cle: "lien_pro_sans_frais", prix: "pro_sans_frais", titre: "Pro 0 € de départ (à la mise en ligne ; code LANCEMENT possible)", code: true },
+  { cle: "lien_independant_22", prix: "independant_22", titre: "Indépendant 22 €/mois (à la commande)" },
 ] as const;
 
 async function principal() {
@@ -142,7 +146,7 @@ const facture: Params = {
 const CGV: Params = { "consent_collection[terms_of_service]": "required" };
 for (const l of LIENS) {
   let lien = liensExistants.find((x) => x.metadata?.cle === l.cle);
-  const unique = !l.prix.includes("mensuel") && !l.prix.includes("sans_frais");
+  const unique = !l.prix.includes("mensuel") && !l.prix.includes("sans_frais") && !l.prix.startsWith("independant");
   if (!lien) {
     lien = await stripe<Objet>("POST", "payment_links", {
       "line_items[0][price]": prix[l.prix], "line_items[0][quantity]": 1,
