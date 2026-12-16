@@ -11,6 +11,7 @@
 // Lancement : page « Valérie » du tableau de bord, ou GitHub > Actions > « Valérie ».
 // Test sans Internet ni clés : DEVANTURE_SIMULATION=1 sur une base locale.
 // =====================================================================
+import { groupeAvecPrix } from "./lib/paiement.ts";
 import { parseArgs } from "node:util";
 import { connecter, type Sql } from "./lib/db.ts";
 import { MODELE } from "./lib/haiku.ts";
@@ -72,6 +73,8 @@ interface ProspectEmail {
   website_id: string;
   /** Nom affiché sur la maquette (nettoyé par Sid), à reprendre dans l'e-mail. */
   nom_affiche: string | null;
+  /** 16/12 : la maquette montre des photos reprises de son site. */
+  photos_site?: boolean | null;
   notes?: string | null;
 }
 
@@ -129,7 +132,8 @@ async function reecrire(sql: Sql, r: Reglages, signature: string) {
   let tokensSortie = 0;
   const liste = await sql<(ProspectEmail & { email_id: string; variant: Variante | null })[]>`
     select e.id as email_id, e.variant, p.id, p.campaign_id, p.name, p.category, p.city, p.email, p.email_source,
-           p.current_website, p.website_quality, p.score_reason, e.website_id, w.content->>'nom' as nom_affiche
+           p.current_website, p.website_quality, p.score_reason, e.website_id, w.content->>'nom' as nom_affiche,
+           coalesce(jsonb_array_length(w.content->'photosSite'), 0) >= 5 as photos_site
     from public.emails e
     join public.prospects p on p.id = e.prospect_id
     left join public.websites w on w.id = e.website_id
@@ -174,6 +178,8 @@ async function reecrire(sql: Sql, r: Reglages, signature: string) {
             qualiteSite: p.website_quality,
             siteActuel: p.current_website,
             raison: p.score_reason,
+            photosDuSite: Boolean(p.photos_site),
+            avecPrix: groupeAvecPrix(p.id),
           },
           bEnC ? "C" : p.variant === "B" ? "C" : p.variant ?? "A",
           r.instructions,
@@ -249,10 +255,11 @@ async function main() {
     // Tours suivants (19/11) : seulement ceux que Coco vient de renvoyer (note « [Coco] » sans e-mail en cours).
     const choisir = (renvoyesSeulement: boolean) => sql<ProspectEmail[]>`
       select p.id, p.campaign_id, p.name, p.category, p.city, p.email, p.email_source,
-             p.current_website, p.website_quality, p.score_reason, p.notes, w.id as website_id, w.nom_affiche
+             p.current_website, p.website_quality, p.score_reason, p.notes, w.id as website_id, w.nom_affiche, w.photos_site
       from public.prospects p
       join lateral (
-        select id, content->>'nom' as nom_affiche from public.websites
+        select id, content->>'nom' as nom_affiche,
+               coalesce(jsonb_array_length(content->'photosSite'), 0) >= 5 as photos_site from public.websites
         where prospect_id = p.id and kind = 'demo' and status in ('pret', 'publie') and content is not null
         order by created_at desc limit 1
       ) w on true
@@ -319,6 +326,8 @@ async function main() {
             qualiteSite: p.website_quality,
             siteActuel: p.current_website,
             raison: p.score_reason,
+            photosDuSite: Boolean(p.photos_site),
+            avecPrix: groupeAvecPrix(p.id),
             // 30/10 : remarque de Coco quand elle a renvoyé l'e-mail précédent à Valérie (ligne « [Coco] … » des notes).
             remarque: p.notes?.split("\n").filter((l) => l.startsWith("[Coco]")).pop()?.replace("[Coco]", "").trim() || null,
           },

@@ -7,6 +7,7 @@ import { VARIANTES, type Variante } from "./variantes-email.ts";
 import { phrasesTropLongues, STYLE_SIMPLE } from "./style.ts";
 import { estIndependant } from "./cible.ts";
 import { ticsIA } from "./humain.ts";
+import { LIGNE_PRIX_INDEPENDANT } from "./paiement.ts";
 
 export { VARIANTES, type Variante };
 
@@ -24,6 +25,10 @@ export interface InfosEmail {
   raison: string | null;
   /** Remarque de Coco sur le précédent e-mail, à prendre en compte (30/10). */
   remarque?: string | null;
+  /** 16/12 : la maquette d'un photographe montre des photos reprises de son site actuel. */
+  photosDuSite?: boolean;
+  /** 16/12 (test A/B de Broise) : ajouter la ligne de prix sous le lien (photographes et coachs du groupe « avec prix »). */
+  avecPrix?: boolean;
 }
 
 export interface RedactionEmail {
@@ -72,7 +77,7 @@ Réponds uniquement avec l'outil « rediger_email ».`;
 const SYSTEME_INDEPENDANT = `Tu es Valérie et tu rédiges le PREMIER e-mail de prospection de Devanture, une micro-entreprise qui crée des sites web pour les indépendants.
 Le destinataire est photographe ou coach sportif, à son compte. Il a déjà un site, mais ses clients ne peuvent pas réserver en ligne. Il ne connaît pas Devanture. Devanture lui a préparé une maquette de site gratuite, visible par un lien.
 
-Ce que contient la maquette (pour ne rien lui prêter d'autre, PAS pour en faire la liste) : ses prestations, une galerie de photos d'illustration, une page « à propos », et surtout un bloc de réservation en ligne (le client choisit sa prestation, son jour et son heure). Chaque prestation a une place pour son tarif. Il n'y a ni avis, ni vraies photos à lui, ni prix.
+Ce que contient la maquette (pour ne rien lui prêter d'autre, PAS pour en faire la liste) : ses prestations, une galerie de photos d'illustration, une page « à propos », et surtout un bloc de réservation en ligne (le client choisit sa prestation, son jour et son heure). Chaque prestation a une place pour son tarif. Il n'y a ni avis ni prix. Les photos sont des photos d'illustration, sauf si « maquette_avec_ses_propres_photos » est vrai : la maquette montre alors des photos reprises de son site actuel.
 
 Règles :
 - Français, vouvoiement, ton direct et chaleureux, d'indépendant à indépendant. Commence par « Bonjour, ».
@@ -84,10 +89,11 @@ Règles :
 - Nomme la commune une fois au plus.
 - 60 à 110 mots pour le texte. Pas de liste, pas de gras, pas d'emoji, pas de point d'exclamation.
 - Mets le lien de la maquette exactement sous la forme ${LIEN_DEMO}, seul sur sa ligne, une seule fois.
+- Si « maquette_avec_ses_propres_photos » est vrai, dis-le en une phrase courte : tu as repris quelques photos de son site actuel pour la maquette. Sinon, ne parle pas de ses photos.
 - Termine par UNE question simple, sur la maquette ou sur la réservation en ligne (par exemple « Ça vous ferait gagner du temps ? »), jamais sur un prix.
 - N'écris NI formule de politesse finale, NI signature, NI mention de désinscription : elles sont ajoutées automatiquement.
 - N'invente rien : pas de prix, pas de remise, pas de chiffres, pas de délai, pas de compliment sur des photos ou des avis que tu n'as pas vus.
-- N'écris jamais les mots « tarif », « prix », « euro » ni « € » (le relecteur bloque tout e-mail qui parle d'argent) : parle seulement de la réservation en ligne.
+- N'écris jamais les mots « tarif », « prix », « euro » ni « € » : quand il le faut, une phrase de prix fixe est ajoutée automatiquement sous le lien. N'en parle donc pas toi-même, et ne fais pas de phrase qui l'annonce.
 - Pas de formules creuses (« booster votre visibilité », « n'hésitez pas », « dans un monde digital »).
 - Pas de formules floues qui renvoient à quelque chose que le destinataire ne connaît pas (« je voulais vous la montrer avant tout le reste », « avant toute chose », « en avant-première ») : chaque phrase doit se comprendre seule, sans contexte.
 - Objet : 30 à 60 caractères, concret, avec le nom de l'activité (par exemple « Une maquette de site pour Studio Lumière »), sans point d'exclamation.
@@ -123,6 +129,7 @@ export async function redigerEmail(a: InfosEmail, variante: Variante, consignes:
     observation_presence_en_ligne: a.qualiteSite ? QUALITES[a.qualiteSite] ?? a.qualiteSite : "inconnue",
     site_actuel: a.siteActuel,
     pourquoi_retenu: a.raison,
+    ...(a.photosDuSite ? { maquette_avec_ses_propres_photos: true } : {}),
     ...(a.remarque ? { a_eviter_selon_la_relecture_de_coco: a.remarque } : {}),
   };
 
@@ -191,8 +198,21 @@ export async function redigerEmail(a: InfosEmail, variante: Variante, consignes:
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  // 16/12 (décision de Broise) : photographes et coachs, le prix est annoncé dès le premier e-mail, sous le lien.
+  // 16/12 (test A/B) : seulement pour le groupe « avec prix ».
+  if (estIndependant(a.metier) && a.avecPrix) texte = avecLignePrix(texte);
 
   return { objet, texte, tokensEntree, tokensSortie, coutEur: coutEur(tokensEntree, tokensSortie) };
+}
+
+/** Ajoute la ligne de prix des indépendants juste après la ligne du lien (une seule fois). */
+export function avecLignePrix(texte: string): string {
+  if (texte.includes(LIGNE_PRIX_INDEPENDANT)) return texte;
+  const lignes = texte.split("\n");
+  const i = lignes.findIndex((l) => l.trim() === LIEN_DEMO);
+  if (i < 0) return `${texte}\n\n${LIGNE_PRIX_INDEPENDANT}`;
+  lignes.splice(i + 1, 0, "", LIGNE_PRIX_INDEPENDANT);
+  return lignes.join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
 /** D'où vient l'adresse, en clair : « sur votre site plomberie-dupont.fr ». */

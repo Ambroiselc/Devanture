@@ -156,7 +156,7 @@ export const EN_HAUTEUR = new Set<string>([
 
 /** En hauteur : une photo d'illustration de la liste ci-dessus, ou une photo d'un client (site définitif, 27/11) dont
  *  le repère porte « H » (« reelH3 » : voir site-independant.ts). */
-export const estEnHauteur = (id: string) => EN_HAUTEUR.has(id) || /^reelH\d+$/.test(id);
+export const estEnHauteur = (id: string) => EN_HAUTEUR.has(id) || /^(reel|site)H\d+$/.test(id); // siteH : photo du site actuel (16/12)
 
 export type FormeCase = "large" | "haute" | "libre";
 

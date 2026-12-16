@@ -447,8 +447,10 @@ async function preparerIndependant(sql: Sql, taskId: string, c: Client, maquette
   const candidates = horizontales.length ? horizontales : gardees;
   const vitrine = candidates.reduce<(typeof gardees)[number] | null>((m, x) => (!m || x.a.vitrine > m.a.vitrine ? x : m), null);
   const ordre = vitrine ? [vitrine, ...gardees.filter((x) => x !== vitrine)] : [];
-  const photos = ordre.slice(0, PHOTOS_MAX[c.formule]).map(({ p, a }) => versSite(p, a));
-  if (ordre.length > photos.length) avertir(`${ordre.length - photos.length} photo(s) de plus que la formule n'en prévoit (${PHOTOS_MAX[c.formule]}) : non publiées.`);
+  // 16/12 (formule Indépendant à 22 €/mois, rangée « essentiel » dans clients) : jusqu'à 30 photos pour un photographe ou un coach.
+  const maxPhotos = PHOTOS_MAX.pro;
+  const photos = ordre.slice(0, maxPhotos).map(({ p, a }) => versSite(p, a));
+  if (ordre.length > photos.length) avertir(`${ordre.length - photos.length} photo(s) de plus que la formule n'en prévoit (${maxPhotos}) : non publiées.`);
   if (photos.length < 4) avertir(`seulement ${photos.length} photo(s) : le site sera plus beau avec 6 photos ou plus (redemander au client).`);
   if (!portrait) avertir("pas de portrait (photo légendée « moi ») : la partie À propos est sans photo.");
   bilan.photos += photos.length + (portrait ? 1 : 0);

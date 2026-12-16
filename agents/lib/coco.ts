@@ -26,6 +26,7 @@ import { LIEN_DEMO } from "./redaction-email.ts";
 import { phrasesTropLongues } from "./style.ts";
 import { METIERS } from "./metiers.ts";
 import { estIndependant, verifierMetier } from "./cible.ts";
+import { LIGNE_PRIX_INDEPENDANT } from "./paiement.ts";
 
 /** D'où vient le problème d'un e-mail gardé (30/10) : qui doit le régler. */
 export type Cause = "email" | "maquette" | "artisan" | "autre";
@@ -129,7 +130,8 @@ async function verifierParLeCode(sql: Sql, e: ARelire): Promise<Probleme[]> {
   if (/Prénom Nom/i.test(corps)) ajouter("la signature est encore « Prénom Nom » (à régler sur la page Valérie)", "email");
   const sansLien = corps.replaceAll(LIEN_DEMO, "");
   if (/\{\{|\}\}|\[[^\]]{0,40}\]|XXX|à compléter|lorem/i.test(sansLien)) ajouter("il reste un texte à remplir ({{…}}, […], XXX)", "email");
-  if (/buy\.stripe|€|\beuros?\b|tarif|prix/i.test(decouper(corps).message)) ajouter("l'e-mail parle de prix ou de paiement", "email");
+  // 16/12 : la ligne de prix fixe des indépendants (ajoutée par le code) est permise ; tout autre prix reste interdit.
+  if (/buy\.stripe|€|\beuros?\b|tarif|prix/i.test(sansLignePrix(decouper(corps).message))) ajouter("l'e-mail parle de prix ou de paiement", "email");
   if (!e.subject.trim() || e.subject.length > 90) ajouter("objet vide ou trop long", "email");
   if (/!/.test(e.subject)) ajouter("point d'exclamation dans l'objet", "email");
   return p;
@@ -173,6 +175,8 @@ const SYSTEME_INDEPENDANT = `
 IMPORTANT : cet e-mail s'adresse à la NOUVELLE CIBLE de Devanture (26/11), pas à un artisan.
 - Le destinataire est photographe ou coach sportif, à son compte. Ce n'est PAS un artisan, et c'est voulu : ne le garde jamais pour cette raison.
 - Il a déjà un site, sans réservation en ligne (Loïc l'a vérifié ; ses tarifs sont peut-être déjà sur son site). Sa maquette n'a qu'UN style : l'e-mail ne parle pas de deux styles, c'est normal.
+- 16/12 (test de Broise) : la phrase « ${LIGNE_PRIX_INDEPENDANT} » est ajoutée par le code sous le lien dans la moitié des e-mails. Elle est vraie et voulue : ne la garde jamais pour ça, ne la modifie pas, garde-la telle quelle si tu corriges le texte.
+- 16/12 : pour un photographe, la maquette peut montrer des photos reprises de son site actuel ; l'e-mail peut donc dire « j'ai repris quelques photos de votre site ». C'est vrai, ne le garde pas pour ça.
 - La maquette contient ses prestations, une galerie de photos d'illustration, une page « à propos » et un bloc de réservation en ligne (le client choisit prestation, jour et heure). « Réserver en ligne », « à toute heure », « sans attendre votre réponse » sont donc exacts.
 - Garde avec cause « artisan » (pas une cible) seulement si ce n'est visiblement pas un indépendant de ce métier : une salle de sport, une chaîne, un magasin photo, une école, une grande entreprise.
 - 2/12 : lis le NOM et les textes avec attention. Si la personne fait un autre métier que photographe, coach sportif ou bilan de compétences (bilan de compétences, coaching professionnel ou reconversion, sophrologue, naturopathe, hypnothérapeute, psychologue, kiné, ostéopathe, masseur, diététicien, institut de beauté, imprimerie…), garde avec cause « artisan » : ce n'est pas la cible, et l'appeler « coach » la vexerait.`;
@@ -245,13 +249,19 @@ async function lire(e: ARelire, message: string, consignes: string | null): Prom
   };
 }
 
+/** Le texte sans la ligne de prix fixe des indépendants (16/12). */
+function sansLignePrix(texte: string): string {
+  return texte.split(LIGNE_PRIX_INDEPENDANT).join("");
+}
+
 /** Une correction n'est acceptée que si elle reste sûre ; sinon l'e-mail est gardé pour Broise. */
 function correctionSure(objet: string, texte: string, ancien: string): string | null {
   if (!objet || objet.length < 15 || objet.length > 90 || /!/.test(objet)) return "objet corrigé invalide";
   if (texte.split(LIEN_DEMO).length !== 2) return "le lien de la maquette a bougé";
   if (!texte.split("\n").some((l) => l.trim() === LIEN_DEMO)) return "le lien n'est plus seul sur sa ligne";
   if (texte.length < 0.6 * ancien.length || texte.length > 1.4 * ancien.length + 80) return "correction trop différente de l'original";
-  if (/buy\.stripe|€|\beuros?\b|tarif|prix|https?:\/\//i.test(texte)) return "la correction ajoute un prix ou un lien";
+  if (ancien.includes(LIGNE_PRIX_INDEPENDANT) && !texte.includes(LIGNE_PRIX_INDEPENDANT)) return "la correction retire la phrase de prix";
+  if (/buy\.stripe|€|\beuros?\b|tarif|prix|https?:\/\//i.test(sansLignePrix(texte))) return "la correction ajoute un prix ou un lien";
   if (/bien cordialement|stop|données personnelles/i.test(texte)) return "la correction touche à la signature ou aux mentions";
   if (phrasesTropLongues(texte).length > 1) return "la correction garde des phrases trop longues";
   return null;

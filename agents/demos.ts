@@ -24,6 +24,7 @@ import { redigerDemo } from "./lib/redaction-demo.ts";
 import { redigerDemoIndependant } from "./lib/redaction-independant.ts";
 import { choisirHabillage as choisirHabillageIndep, detecterSpecialite, habillageDe, type ContenuIndependant, type HabillageIndep } from "./lib/demo-independant.ts";
 import { estIndependant, METIERS_INDEPENDANTS } from "./lib/cible.ts";
+import { photosDuSite } from "./lib/photos-site.ts";
 import { analyserSite } from "./lib/site.ts";
 import { communesVoisines } from "./lib/geo.ts";
 import { ajouterResume } from "./lib/sortie-publique.ts";
@@ -279,6 +280,11 @@ async function main() {
           r.contenu.specialite = detecterSpecialite(p.category, [p.name, site?.indices?.extrait ?? "", r.contenu.accroche, r.contenu.intro,
             ...r.contenu.prestations.flatMap((x) => [x.titre, x.description]), r.contenu.apropos].join(" "));
           r.contenu.habillage = choisirHabillageIndep(r.contenu.metier, await habillagesVoisins(sql, p.category, p.postal_code, p.id));
+          // 16/12 (décision de Broise) : un photographe voit ses propres photos (reprises de son site), pas des photos d'illustration.
+          if (r.contenu.metier === "Photographe" && site?.url) {
+            const photos = await photosDuSite(site.url).catch(() => []);
+            if (photos.length) r.contenu.photosSite = photos;
+          }
           delete r.contenu.palette;
           tokensEntree += r.tokensEntree;
           tokensSortie += r.tokensSortie;
