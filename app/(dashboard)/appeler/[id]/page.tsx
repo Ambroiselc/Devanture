@@ -7,7 +7,7 @@ import Lien from "@/components/lien";
 import { Badge, PageHeader, Panel } from "@/components/ui";
 import { VisitesMaquette } from "@/components/visites-maquette";
 import { noterAppel } from "@/app/appel-actions";
-import { CONTENU_INDEPENDANT, OFFRE_LANCEMENT_JUSQU_AU, OFFRE_LANCEMENT_OUVERTE, PHRASE_PRIX_INDEPENDANT, PRIX_INDEPENDANT } from "@/agents/lib/paiement";
+import { CONDITIONS, CONTENU_ESSENTIEL, CONTENU_PRO, PRIX_ESSENTIEL, PRIX_PRO } from "@/agents/lib/paiement";
 import { aAppeler, dateAppel, lignesAppel, telAffiche, telLien, type AAppeler } from "@/lib/a-appeler";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -28,6 +28,17 @@ const messages: Record<string, string> = {
 };
 
 /** Une réplique à dire (en gros), avec une consigne facultative en dessous. */
+/** 16/12 (décision de Broise) : les deux formules, dites simplement (Essentiel 19 €, Pro 29 €, 0 € de création). */
+function DeuxFormules({ photographe }: { photographe: boolean }) {
+  return (
+    <Dire aide={<>Une page, deux formules, et rien d&apos;autre : pas de création payante, pas de réduction.{photographe ? " Pour un photographe, la Pro est souvent la plus utile (une page par type de séance, acompte en ligne) : dis-le une fois, sans insister." : ""}</>}>
+      Il y a deux formules, {CONDITIONS}. L&apos;Essentiel, à {PRIX_ESSENTIEL} € par mois : {CONTENU_ESSENTIEL}.
+      La Pro, à {PRIX_PRO} € par mois : {CONTENU_PRO}. C&apos;est à peu près le prix d&apos;un abonnement Wix, sauf que le site est fait pour vous
+      et que je m&apos;occupe de tout. Laquelle vous parle le plus ?
+    </Dire>
+  );
+}
+
 function Dire({ children, aide }: { children: ReactNode; aide?: ReactNode }) {
   return (
     <div className="space-y-1">
@@ -97,8 +108,6 @@ function Script({ a }: { a: AAppeler }) {
   const autres = a.zone.filter((c) => c && c !== a.ville).slice(0, 3);
   const site = a.siteActuel?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   const indep = estIndependant(a.metier);
-  // 16/12 (décision de Broise) : photographes et coachs = formule Indépendant seule, sans tarif de lancement.
-  const lancement = OFFRE_LANCEMENT_OUVERTE && !indep;
   const { messagerie, rappel } = contexteAppels(a.notes);
   const emailEnvoye = <>{jour(premier?.sent_at)} par e-mail une maquette de site faite pour vous{relance ? ", puis un petit rappel" : ""}</>;
 
@@ -152,23 +161,8 @@ function Script({ a }: { a: AAppeler }) {
         </Etape>
 
         <Etape n={4} titre="Présenter l'offre (seulement s'il est réceptif)">
-          {indep ? (
-            <Dire aide="Une seule formule pour les photographes et les coachs : pas d'Essentiel, pas de Pro, pas de tarif de lancement.">
-              C&apos;est très simple : {CONTENU_INDEPENDANT}. C&apos;est {PHRASE_PRIX_INDEPENDANT}, souvent le prix d&apos;un abonnement Wix,
-              sauf que le site est fait pour vous et que je m&apos;occupe de tout. Le nom de domaine est à votre nom.
-            </Dire>
-          ) : (
-          <Dire aide={<>Seulement si on te le demande, la formule Pro : jusqu&apos;à 5 pages, fiche Google suivie, 2 modifications par mois, {lancement ? "345 € au lieu de 690 €" : "690 €"} puis 39 €/mois (ou 0 € de départ et 99 €/mois sur 12 mois).</>}>
-            Le plus simple, c&apos;est la formule Essentiel : votre site complet avec un bouton d&apos;appel, un formulaire de demande de devis,
-            vos photos de chantiers, et je vous crée votre fiche Google.{" "}
-            {lancement
-              ? <>En ce moment j&apos;ai un tarif de lancement, jusqu&apos;au {OFFRE_LANCEMENT_JUSQU_AU} : la création est à 195 € au lieu de 390, </>
-              : <>C&apos;est 390 € de création, </>}
-            puis 19 € par mois, sans engagement. Et si vous préférez ne rien avancer, c&apos;est 0 € de départ et 55 € par mois pendant un an.
-            Le nom de domaine est à votre nom.
-            {lancement ? <> En échange du tarif de lancement, je vous demande juste de pouvoir montrer votre site en exemple.</> : null}
-          </Dire>
-          )}
+          <DeuxFormules photographe={a.metier === "Photographe"} />
+          <Dire aide="Puis tais-toi et laisse-le répondre.">Le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.</Dire>
           <ReponseAppel prospectId={a.prospectId} question="Sa réaction à l'offre et aux prix" />
         </Etape>
 
@@ -199,21 +193,14 @@ function Objections({ a }: { a: AAppeler }) {
           </Dire>
         </Objection>
         <Objection q="C'est combien ?">
-          {indep ? (
-            <Dire aide="Réponds franchement et tout de suite : esquiver le prix renforce la méfiance.">
-              {PRIX_INDEPENDANT} € par mois, tout compris : la création, la réservation en ligne, le nom de domaine, l&apos;hébergement et une modification par mois.
-              Rien à payer au départ, et c&apos;est sans engagement.
-            </Dire>
-          ) : (
           <Dire aide="Réponds franchement et tout de suite : esquiver le prix renforce la méfiance.">
-            Formule Essentiel : {OFFRE_LANCEMENT_OUVERTE ? `195 € de création au lieu de 390, c'est mon tarif de lancement jusqu'au ${OFFRE_LANCEMENT_JUSQU_AU}` : "390 € de création"}, puis 19 € par mois sans engagement.
-            Ou 0 € de départ et 55 € par mois pendant un an.
+            {PRIX_ESSENTIEL} € par mois pour l&apos;Essentiel, {PRIX_PRO} € pour la Pro, tout compris : la création, la réservation en ligne, le nom de domaine et l&apos;hébergement.
+            Rien à payer au départ, et c&apos;est sans engagement.
           </Dire>
-          )}
         </Objection>
         <Objection q="Vous avez d'autres clients ? Je peux voir des sites que vous avez faits ?">
           <Dire aide="Ne mens jamais et n'invente aucun client : dis-le avec assurance, sans t'excuser. Ta preuve, c'est sa maquette : elle est déjà faite pour lui.">
-            Je lance Devanture en ce moment{OFFRE_LANCEMENT_OUVERTE ? <>, c&apos;est d&apos;ailleurs pour ça que j&apos;ai ce tarif de lancement jusqu&apos;au {OFFRE_LANCEMENT_JUSQU_AU}</> : null}.
+            Je lance Devanture en ce moment.
             Mais le mieux, c&apos;est que vous avez déjà vu le travail : la maquette que je vous ai envoyée, je l&apos;ai faite pour vous.
             Et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
           </Dire>
@@ -284,7 +271,8 @@ function prenomDe(fil: MessageFil[], nom: string): string | null {
 function lireFil(fil: MessageFil[]) {
   const lui = fil.filter((m) => m.direction === "entrant").map((m) => sansCitation(m.body_text)).join("\n");
   const nous = fil.filter((m) => m.direction === "sortant" && m.status === "envoye").map((m) => sansCitation(m.body_text)).join("\n");
-  const formule = /\b(345|pro)\b/i.test(lui) ? "Pro" : /\b(195|390|essentiel|19\s?(?:€|e|euros?))\b/i.test(lui) ? "Essentiel" : null;
+  // 16/12 : Essentiel 19 €, Pro 29 €.
+  const formule = /\b(pro|29\s?(?:€|e|euros?))\b/i.test(lui) ? "Pro" : /\b(essentiel|19\s?(?:€|e|euros?))\b/i.test(lui) ? "Essentiel" : null;
   return {
     formule,
     appel: /appel|t[ée]l[ée]phon|s'appeler/i.test(lui),
@@ -370,12 +358,9 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
   const photographe = a.metier === "Photographe";
   const prenom = prenomDe(fil, a.nom);
   const { formule, appel, tarifsEnvoyes, tarifsDemandes } = lireFil(fil);
-  const lancement = OFFRE_LANCEMENT_OUVERTE && !indep;
   const dernierLui = [...fil].reverse().find((m) => m.direction === "entrant");
   const services = a.services.map((s) => s.toLowerCase());
   const site = a.siteActuel?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
-  const essentiel = lancement ? "195 € de création au lieu de 390" : "390 € de création";
-  const pro = lancement ? "345 € de création au lieu de 690" : "690 € de création";
   const seance = a.metier === "Coach sportif" ? "séance" : "séance photo";
 
   return (
@@ -415,12 +400,10 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
             {!tarifsEnvoyes && !formule && tarifsDemandes && <> Il les a demandés : s&apos;il y revient dès le début, réponds tout de suite (étape 5) au lieu de le faire attendre.</>}
           </>}>
             {spontane && <>Merci. Vous m&apos;aviez dit qu&apos;un appel en soirée vous allait, alors j&apos;ai tenté ma chance. </>}
-            {indep && (formule || tarifsEnvoyes)
-              ? <>Je vous avais donné mon tarif : {PHRASE_PRIX_INDEPENDANT}. </>
-              : formule === "Essentiel"
-              ? <>On avait parlé de la formule Essentiel : {essentiel}, puis 19 € par mois sans engagement. </>
+            {formule === "Essentiel"
+              ? <>On avait parlé de la formule Essentiel, à {PRIX_ESSENTIEL} € par mois sans engagement. </>
               : formule === "Pro"
-                ? <>Vous aviez regardé la formule Pro : {pro}, puis 39 € par mois sans engagement. </>
+                ? <>Vous aviez regardé la formule Pro, à {PRIX_PRO} € par mois sans engagement. </>
                 : tarifsEnvoyes
                   ? <>Je vous avais envoyé mes tarifs par e-mail. </>
                   : tarifsDemandes
@@ -483,46 +466,21 @@ function ScriptInteresse({ a, fil, version }: { a: AAppeler; fil: MessageFil[]; 
           <ReponseAppel prospectId={a.prospectId} question="Sa réaction, ce qu'il veut voir sur son site" />
         </Etape>
 
-        <Etape n={5} titre={indep ? (formule || tarifsEnvoyes ? "Redire le prix et vérifier que ça lui va" : "Donner le prix") : formule || tarifsEnvoyes ? "Choisir la formule ensemble" : "Donner les tarifs et choisir la formule"}>
-          {indep ? (
-            <>
-              <Dire aide="16/12 (Broise) : une seule formule pour les photographes et les coachs. Ne propose aucune réduction.">
-                C&apos;est une seule formule, très simple : {CONTENU_INDEPENDANT}. C&apos;est {PHRASE_PRIX_INDEPENDANT}.
-                {site ? <> C&apos;est à peu près ce que coûte un abonnement Wix ou Squarespace, sauf que le site est fait pour vous et que je m&apos;occupe de tout.</> : null}
-                {" "}Qu&apos;est-ce que vous en pensez ?
-              </Dire>
-              <Dire aide="Puis tais-toi et laisse-le répondre.">
-                Le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
-              </Dire>
-            </>
-          ) : (
-          <>
-          <Dire aide={<>
-            {photographe && <>Pour un photographe, la Pro est souvent la plus adaptée (une page et une galerie par type de séance) : dis-le une fois, sans insister. </>}
-            S&apos;il veut ne rien avancer : 0 € de départ, puis 55 €/mois (Essentiel) ou 99 €/mois (Pro) pendant 12 mois{lancement ? ", avec le code LANCEMENT : 3 premiers mois à moitié prix" : ""}.
-          </>}>
-            Il y a deux formules. L&apos;Essentiel : une page complète avec vos {indep ? "séances, la réservation en ligne, une galerie de 10 photos" : "prestations, une galerie de 10 photos, le formulaire de devis"} et vos avis Google,
-            {" "}{essentiel}, puis 19 € par mois.{" "}
-            La Pro : jusqu&apos;à 5 pages, {indep ? "une par type de séance avec sa propre galerie, sans limite de photos" : "une par prestation, galerie sans limite"}, je suis votre fiche Google chaque mois,
-            et deux modifications par mois au lieu d&apos;une : {pro}, puis 39 € par mois.
-            {lancement && <> Le tarif de lancement vaut jusqu&apos;au {OFFRE_LANCEMENT_JUSQU_AU} ; en échange, je vous demande juste de pouvoir montrer votre site en exemple.</>}
-            {" "}Laquelle vous parle le plus ?
-          </Dire>
+        <Etape n={5} titre={formule || tarifsEnvoyes ? "Choisir la formule ensemble" : "Donner les tarifs et choisir la formule"}>
+          <DeuxFormules photographe={photographe} />
           <Dire aide="Puis tais-toi et laisse-le choisir.">
             Dans les deux cas c&apos;est sans engagement, le nom de domaine est à votre nom, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
           </Dire>
-          </>
-          )}
-          <ReponseAppel prospectId={a.prospectId} question="Formule choisie, et ce qu'il dit des tarifs" placeholder="Ex. : Essentiel sans avance, trouve le mensuel un peu cher…" />
+          <ReponseAppel prospectId={a.prospectId} question="Formule choisie, et ce qu'il dit des tarifs" placeholder="Ex. : Pro, trouve l'acompte en ligne utile…" />
         </Etape>
 
         <Etape n={6} titre="Conclure : le lien de paiement ce soir">
           <Dire aide={<>
             Juste après l&apos;appel : réponds dans le fil de son e-mail (boîte mail) avec un récapitulatif court et le lien de paiement de la formule choisie
-            {lancement ? <> — version <b>« lancement »</b></> : null} (carte « Liens de paiement » de la boîte mail). Puis enregistre le résultat en bas de page.
+ (carte « Liens de paiement » de la boîte mail). Puis enregistre le résultat en bas de page.
             Dès qu&apos;il a payé, il reçoit la page d&apos;accueil où il dépose ses photos{indep ? ", ses tarifs et le lien de son agenda de réservation" : ""}.
           </>}>
-            Parfait. Je vous envoie ce soir un e-mail avec le récapitulatif et le lien pour régler {indep ? "le premier mois" : "la création"}. Dès que c&apos;est fait, vous recevez un lien pour m&apos;envoyer
+            Parfait. Je vous envoie ce soir un e-mail avec le récapitulatif et le lien pour régler le premier mois. Dès que c&apos;est fait, vous recevez un lien pour m&apos;envoyer
             vos photos{indep ? ", vos tarifs si vous voulez les afficher, et vos horaires de séances" : ", votre logo et vos horaires"}. Je prépare le site, je vous l&apos;envoie,
             et on le met en ligne quand il vous plaît. Ça vous va ?
           </Dire>
@@ -585,34 +543,24 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
         <Objection q="Je peux arrêter quand je veux ?">
           <Dire>
             Oui : l&apos;abonnement est sans engagement, vous arrêtez quand vous voulez. Le nom de domaine est à votre nom et je vous le transfère gratuitement si vous partez.
-            {indep ? null : <>Seule exception : la formule à 0 € de départ, qui est sur 12 mois.</>}
           </Dire>
         </Objection>
         <Objection q="Ça prend combien de temps ?">
           <Dire aide="Ne promets pas de date précise : tout dépend du moment où il envoie ses photos.">
-            Dès que j&apos;ai vos photos et vos infos, je vous prépare une première version. Vous me dites ce que vous voulez changer, et l&apos;abonnement ne commence qu&apos;à la mise en ligne.
+            Dès que j&apos;ai vos photos et vos infos, je vous prépare une première version. Vous me dites ce que vous voulez changer, et le site n&apos;est mis en ligne qu&apos;une fois que vous l&apos;avez validé.
           </Dire>
         </Objection>
         <Objection q="Pourquoi payer tous les mois ?">
           <Dire aide="15/12 (Broise) : les tarifs doivent être clairs pendant l'appel. Réponds simplement, avec ce que l'abonnement paie vraiment.">
-            {indep
-              ? <>Il n&apos;y a pas de frais de création : le mois paie le site lui-même, l&apos;hébergement, le nom de domaine, la réservation en ligne et une modification par mois.</>
-              : <>Le mois paie tout ce qui fait tourner le site : l&apos;hébergement, le nom de domaine, la sécurité, et vos modifications, une par mois
-            en Essentiel, deux en Pro.</>} Vous n&apos;avez rien à gérer. Et c&apos;est sans engagement : vous arrêtez quand vous voulez.
+            Il n&apos;y a pas de frais de création : le mois paie le site lui-même, l&apos;hébergement, le nom de domaine, la réservation en ligne
+            et vos modifications (une par mois en Essentiel, sans limite en Pro). Vous n&apos;avez rien à gérer. Et c&apos;est sans engagement : vous arrêtez quand vous voulez.
           </Dire>
         </Objection>
         <Objection q="C'est un peu cher pour moi">
-          {indep ? (
-            <Dire aide={`Ne baisse pas le prix (${PRIX_INDEPENDANT} €, c'est déjà le plancher). Compare avec ce qu'il paie, puis laisse-le réfléchir.`}>
-              Je comprends. C&apos;est à peu près le prix d&apos;un abonnement Wix ou Squarespace, sans frais de départ. La différence, c&apos;est que le site est fait pour vous,
-              avec la réservation en ligne, et que je fais les modifications à votre place. Et si ça ne vous plaît pas, vous arrêtez le mois suivant.
-            </Dire>
-          ) : (
-          <Dire aide="Ne baisse pas le prix. Propose la formule sans avance, puis laisse-le choisir.">
-            Je comprends. Si c&apos;est l&apos;avance qui gêne, il y a la formule sans rien à payer au départ : 55 € par mois pendant un an
-            pour l&apos;Essentiel{OFFRE_LANCEMENT_OUVERTE ? <>, et avec le tarif de lancement les 3 premiers mois sont à moitié prix</> : null}.
+          <Dire aide={`Ne baisse pas le prix. Propose l'Essentiel (${PRIX_ESSENTIEL} €) s'il hésitait sur la Pro, compare avec ce qu'il paie, puis laisse-le réfléchir.`}>
+            Je comprends. L&apos;Essentiel est à {PRIX_ESSENTIEL} € par mois, à peu près le prix d&apos;un abonnement Wix, sans frais de départ. La différence, c&apos;est que le site est fait pour vous,
+            avec la réservation en ligne, et que je fais les modifications à votre place. Et si ça ne vous plaît pas, vous arrêtez le mois suivant.
           </Dire>
-          )}
         </Objection>
         <Objection q="Je paie comment ?">
           <Dire>Par carte ou par prélèvement, avec un lien de paiement sécurisé que je vous envoie par e-mail. Vous recevez une facture à chaque paiement.</Dire>
@@ -626,7 +574,7 @@ function ObjectionsInteresse({ a }: { a: AAppeler }) {
         </Objection>
         <Objection q="Vous avez d'autres clients ?">
           <Dire aide="Ne mens jamais et n'invente aucun client. Dis-le avec assurance, sans t'excuser.">
-            Je lance Devanture en ce moment{OFFRE_LANCEMENT_OUVERTE ? <>, c&apos;est pour ça que j&apos;ai ce tarif de lancement jusqu&apos;au {OFFRE_LANCEMENT_JUSQU_AU}</> : null}.
+            Je lance Devanture en ce moment.
             Vous avez déjà vu mon travail avec votre maquette, et vous ne payez l&apos;abonnement qu&apos;une fois le site validé et en ligne.
           </Dire>
         </Objection>

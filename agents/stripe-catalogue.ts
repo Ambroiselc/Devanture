@@ -1,17 +1,11 @@
-// Catalogue Stripe de Devanture (28/10) : crée (ou retrouve) les produits, les prix, le code de l'offre de lancement
-// et un lien de paiement par cas. Peut être relancé sans risque : rien n'est créé deux fois (clé « cle » en métadonnée,
+// Catalogue Stripe de Devanture (28/10) : crée (ou retrouve) les produits, les prix
+// et un lien de paiement par formule. Peut être relancé sans risque : rien n'est créé deux fois (clé « cle » en métadonnée,
 // « lookup_key » pour les prix). Lancé à la main par le workflow « Stripe — catalogue », en mode test puis en production.
 //
-// Prix (site vitrine et CGV) :
-//   Essentiel : 390 € de création + 19 €/mois, ou 0 € de départ et 55 €/mois sur 12 mois ;
-//   Pro       : 690 € de création + 39 €/mois, ou 0 € de départ et 99 €/mois sur 12 mois.
-//   Indépendant (16/12, photographes et coachs) : 0 € de création, 22 €/mois sans engagement, 1er mois à la commande.
-// Offre de lancement (5 premiers clients) : création à moitié prix (195 € / 345 €, prix à part),
-// ou 3 premiers mois à moitié prix avec 0 € de départ (code LANCEMENT, réservé à ces deux abonnements).
-//
-// Déroulé avec un client (CGV) : la CRÉATION se paie à la signature (lien « création ») ; l'ABONNEMENT démarre
-// à la mise en ligne du site (lien « abonnement »). Carte ou prélèvement SEPA (à activer dans Stripe).
-// Chaque paiement donne une facture Stripe (mentions : réglages Stripe > Facturation > Factures).
+// Prix (16/12, décision de Broise ; site vitrine et CGV) : Essentiel 19 €/mois, Pro 29 €/mois, 0 € de création, sans
+// engagement, premier mois payé à la commande (lien d'abonnement). Les liens des anciennes formules (création payante,
+// 0 € de départ sur 12 mois, offre de lancement, Indépendant 22 €) sont désactivés à chaque passage.
+// Carte ou prélèvement SEPA. Chaque paiement donne une facture Stripe (mentions : réglages Stripe > Facturation > Factures).
 import { ajouterResume } from "./lib/sortie-publique.ts";
 
 /** Erreur affichée en clair dans les « Annotations » du lancement GitHub, puis arrêt. */
@@ -60,40 +54,22 @@ async function tous(chemin: string, params: Params = {}): Promise<Objet[]> {
   }
 }
 
+// 16/12 (décision de Broise) : deux formules seulement, 0 € de création, sans engagement, premier mois à la commande.
+// Les anciens produits restent chez Stripe (historique) mais leurs liens de paiement sont désactivés plus bas.
 const PRODUITS = [
-  { cle: "essentiel_creation", nom: "Site Essentiel — création", description: "Création du site Essentiel (paiement unique). Le site est à vous dès le paiement." },
-  { cle: "pro_creation", nom: "Site Pro — création", description: "Création du site Pro (paiement unique). Le site est à vous dès le paiement." },
-  { cle: "essentiel_mensuel", nom: "Abonnement Essentiel", description: "Hébergement, adresse du site, sécurité et 1 modification par mois. Sans engagement, préavis d'un mois." },
-  { cle: "pro_mensuel", nom: "Abonnement Pro", description: "Hébergement, adresse du site, sécurité, fiche Google tenue à jour et 2 modifications par mois. Sans engagement, préavis d'un mois." },
-  { cle: "essentiel_sans_frais", nom: "Essentiel — 0 € de départ", description: "Création comprise, 12 mois d'engagement, puis de mois en mois. Le site est à vous après 12 mois payés." },
-  { cle: "pro_sans_frais", nom: "Pro — 0 € de départ", description: "Création comprise, 12 mois d'engagement, puis de mois en mois. Le site est à vous après 12 mois payés." },
-  // 16/12 (décision de Broise) : formule unique des photographes et coachs.
-  { cle: "independant", nom: "Site Indépendant", description: "Création comprise, réservation en ligne, nom de domaine, hébergement et 1 modification par mois. Sans engagement, préavis d'un mois." },
+  { cle: "essentiel_v2", nom: "Site Essentiel", description: "Site d'une page avec réservation en ligne, nom de domaine, hébergement et 1 modification par mois. 0 € de création, sans engagement, préavis d'un mois." },
+  { cle: "pro_v2", nom: "Site Pro", description: "Tout l'Essentiel, pages par prestation, fiche Google suivie, acompte en ligne, modifications sans limite et bilan mensuel. 0 € de création, sans engagement, préavis d'un mois." },
 ] as const;
 
-// Prix en centimes. « mensuel » = abonnement mensuel.
+// Prix en centimes, par mois. À garder alignés avec agents/lib/paiement.ts (PRIX_ESSENTIEL, PRIX_PRO).
 const PRIX = [
-  { cle: "essentiel_creation", produit: "essentiel_creation", montant: 39000, nom: "Création Essentiel" },
-  { cle: "essentiel_creation_lancement", produit: "essentiel_creation", montant: 19500, nom: "Création Essentiel — offre de lancement (moitié prix)" },
-  { cle: "pro_creation", produit: "pro_creation", montant: 69000, nom: "Création Pro" },
-  { cle: "pro_creation_lancement", produit: "pro_creation", montant: 34500, nom: "Création Pro — offre de lancement (moitié prix)" },
-  { cle: "essentiel_mensuel", produit: "essentiel_mensuel", montant: 1900, nom: "Essentiel, par mois", mensuel: true },
-  { cle: "pro_mensuel", produit: "pro_mensuel", montant: 3900, nom: "Pro, par mois", mensuel: true },
-  { cle: "essentiel_sans_frais", produit: "essentiel_sans_frais", montant: 5500, nom: "Essentiel 0 € de départ, par mois", mensuel: true },
-  { cle: "pro_sans_frais", produit: "pro_sans_frais", montant: 9900, nom: "Pro 0 € de départ, par mois", mensuel: true },
-  { cle: "independant_22", produit: "independant", montant: 2200, nom: "Indépendant, 22 € par mois", mensuel: true },
+  { cle: "essentiel_19", produit: "essentiel_v2", montant: 1900, nom: "Essentiel, 19 € par mois", mensuel: true },
+  { cle: "pro_29", produit: "pro_v2", montant: 2900, nom: "Pro, 29 € par mois", mensuel: true },
 ] as const;
 
 const LIENS = [
-  { cle: "lien_essentiel_creation", prix: "essentiel_creation", titre: "Essentiel — création (à la signature)" },
-  { cle: "lien_essentiel_creation_lancement", prix: "essentiel_creation_lancement", titre: "Essentiel — création, offre de lancement" },
-  { cle: "lien_pro_creation", prix: "pro_creation", titre: "Pro — création (à la signature)" },
-  { cle: "lien_pro_creation_lancement", prix: "pro_creation_lancement", titre: "Pro — création, offre de lancement" },
-  { cle: "lien_essentiel_mensuel", prix: "essentiel_mensuel", titre: "Essentiel — abonnement (à la mise en ligne)" },
-  { cle: "lien_pro_mensuel", prix: "pro_mensuel", titre: "Pro — abonnement (à la mise en ligne)" },
-  { cle: "lien_essentiel_sans_frais", prix: "essentiel_sans_frais", titre: "Essentiel 0 € de départ (à la mise en ligne ; code LANCEMENT possible)", code: true },
-  { cle: "lien_pro_sans_frais", prix: "pro_sans_frais", titre: "Pro 0 € de départ (à la mise en ligne ; code LANCEMENT possible)", code: true },
-  { cle: "lien_independant_22", prix: "independant_22", titre: "Indépendant 22 €/mois (à la commande)" },
+  { cle: "lien_essentiel_19", prix: "essentiel_19", titre: "Essentiel 19 €/mois (à la commande)" },
+  { cle: "lien_pro_29", prix: "pro_29", titre: "Pro 29 €/mois (à la commande)" },
 ] as const;
 
 async function principal() {
@@ -117,18 +93,6 @@ for (const x of PRIX) {
   })).id;
 }
 
-// 3. Offre de lancement « 0 € de départ » : -50 % pendant 3 mois, code LANCEMENT, 5 utilisations au plus.
-const coupons = await tous("coupons");
-const coupon = coupons.find((c) => c.metadata?.cle === "lancement_3_mois")?.id ?? (await stripe<Objet>("POST", "coupons", {
-  percent_off: 50, duration: "repeating", duration_in_months: 3, name: "Lancement : 3 mois à -50 %",
-  "applies_to[products][0]": produits.essentiel_sans_frais, "applies_to[products][1]": produits.pro_sans_frais,
-  "metadata[cle]": "lancement_3_mois",
-})).id;
-const codes = await tous("promotion_codes", { code: "LANCEMENT" });
-if (!codes.some((c) => c.active)) {
-  await stripe("POST", "promotion_codes", { coupon, code: "LANCEMENT", max_redemptions: 5, "metadata[cle]": "lancement_3_mois" });
-}
-
 // 4. Liens de paiement (un par cas). Adresse de facturation demandée (facture B2B), facture créée pour les paiements uniques.
 const liensExistants = await tous("payment_links", { active: true });
 const lignes: string[] = [];
@@ -147,7 +111,7 @@ const facture: Params = {
 const CGV: Params = { "consent_collection[terms_of_service]": "required" };
 for (const l of LIENS) {
   let lien = liensExistants.find((x) => x.metadata?.cle === l.cle);
-  const unique = !l.prix.includes("mensuel") && !l.prix.includes("sans_frais") && !l.prix.startsWith("independant");
+  const unique = false; // 16/12 : plus que des abonnements
   if (!lien) {
     lien = await stripe<Objet>("POST", "payment_links", {
       "line_items[0][price]": prix[l.prix], "line_items[0][quantity]": 1,
@@ -156,7 +120,7 @@ for (const l of LIENS) {
       "tax_id_collection[enabled]": false,
       "custom_fields[0][key]": "entreprise", "custom_fields[0][label][type]": "custom",
       "custom_fields[0][label][custom]": "Nom de l'entreprise", "custom_fields[0][type]": "text",
-      allow_promotion_codes: "code" in l && l.code,
+      allow_promotion_codes: false,
       "metadata[cle]": l.cle,
       ...(unique ? facture : {}),
       "after_completion[type]": "hosted_confirmation",
@@ -171,10 +135,23 @@ for (const l of LIENS) {
   lignes.push(`| ${l.titre} | ${lien.url} |`);
 }
 
+// 5. 16/12 (Broise : « supprime les autres offres ») : tout autre lien actif créé par ce workflow est désactivé
+// (réversible dans Stripe). Les liens sans métadonnée « cle » (faits à la main) ne sont pas touchés.
+const gardes = new Set<string>(LIENS.map((l) => l.cle));
+let desactives = 0;
+for (const x of liensExistants) {
+  const c = x.metadata?.cle;
+  if (c && !gardes.has(c)) {
+    await stripe<Objet>("POST", `payment_links/${x.id}`, { active: false });
+    desactives++;
+  }
+}
+lignes.push(`| (anciens liens désactivés) | ${desactives} |`);
+
 const bilan = [
   `## Catalogue Stripe (${mode})`,
   "",
-  "Produits, prix et code LANCEMENT en place (rien n'a été créé en double).",
+  "Produits, prix et liens en place (rien n'a été créé en double).",
   "",
   "| Lien | Adresse |",
   "| --- | --- |",
