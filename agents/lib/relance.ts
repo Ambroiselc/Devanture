@@ -5,7 +5,7 @@
 import type { Sql } from "./db.ts";
 import { assemblerEmail, avecLignePrix, LIEN_DEMO } from "./redaction-email.ts";
 import { estIndependant, METIERS_INDEPENDANTS } from "./cible.ts";
-import { LIGNE_PRIX_INDEPENDANT } from "./paiement.ts";
+import { PREFIXE_LIGNE_PRIX } from "./paiement.ts";
 
 export const JOURS_AVANT_RELANCE = 6;
 /**
@@ -97,7 +97,7 @@ export async function preparerRelances(sql: Sql, signature: string, simulation: 
               and o.sent_at < ((date_trunc('day', now() at time zone 'Europe/Paris') - make_interval(days => ${JOURS_FIN_RELANCE_INDEPENDANTS})) at time zone 'Europe/Paris')`;
   const dues = await sql<ARelancer[]>`
     select e.id, e.prospect_id, e.campaign_id, e.website_id, e.subject, e.sender, p.name, p.email, p.email_source, p.category,
-           position(${LIGNE_PRIX_INDEPENDANT} in e.body) > 0 as avec_prix
+           position(${PREFIXE_LIGNE_PRIX} in e.body) > 0 as avec_prix
     from public.emails e
     join public.prospects p on p.id = e.prospect_id
     where e.relance_de is null and e.status = 'envoye' and e.sent_at is not null

@@ -26,7 +26,7 @@ import { LIEN_DEMO } from "./redaction-email.ts";
 import { phrasesTropLongues } from "./style.ts";
 import { METIERS } from "./metiers.ts";
 import { estIndependant, verifierMetier } from "./cible.ts";
-import { LIGNE_PRIX_INDEPENDANT } from "./paiement.ts";
+import { LIGNE_PRIX_INDEPENDANT, LIGNES_PRIX_ANCIENNES, PREFIXE_LIGNE_PRIX } from "./paiement.ts";
 
 /** D'où vient le problème d'un e-mail gardé (30/10) : qui doit le régler. */
 export type Cause = "email" | "maquette" | "artisan" | "autre";
@@ -251,7 +251,7 @@ async function lire(e: ARelire, message: string, consignes: string | null): Prom
 
 /** Le texte sans la ligne de prix fixe des indépendants (16/12). */
 function sansLignePrix(texte: string): string {
-  return texte.split(LIGNE_PRIX_INDEPENDANT).join("");
+  return [LIGNE_PRIX_INDEPENDANT, ...LIGNES_PRIX_ANCIENNES].reduce((t, l) => t.split(l).join(""), texte);
 }
 
 /** Une correction n'est acceptée que si elle reste sûre ; sinon l'e-mail est gardé pour Broise. */
@@ -260,7 +260,7 @@ function correctionSure(objet: string, texte: string, ancien: string): string | 
   if (texte.split(LIEN_DEMO).length !== 2) return "le lien de la maquette a bougé";
   if (!texte.split("\n").some((l) => l.trim() === LIEN_DEMO)) return "le lien n'est plus seul sur sa ligne";
   if (texte.length < 0.6 * ancien.length || texte.length > 1.4 * ancien.length + 80) return "correction trop différente de l'original";
-  if (ancien.includes(LIGNE_PRIX_INDEPENDANT) && !texte.includes(LIGNE_PRIX_INDEPENDANT)) return "la correction retire la phrase de prix";
+  if (ancien.includes(PREFIXE_LIGNE_PRIX) && !texte.includes(PREFIXE_LIGNE_PRIX)) return "la correction retire la phrase de prix";
   if (/buy\.stripe|€|\beuros?\b|tarif|prix|https?:\/\//i.test(sansLignePrix(texte))) return "la correction ajoute un prix ou un lien";
   if (/bien cordialement|stop|données personnelles/i.test(texte)) return "la correction touche à la signature ou aux mentions";
   if (phrasesTropLongues(texte).length > 1) return "la correction garde des phrases trop longues";

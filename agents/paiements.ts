@@ -86,7 +86,7 @@ export async function creerClientEtBienvenue(sql: Sql, prospectId: string, email
   const [c] = await sql<{ id: string; jeton: string }[]>`
     insert into public.clients (prospect_id, formule, paiement, lancement, fin_engagement, notes)
     values (${prospectId}, ${formule}, ${paiement}, ${lancement},
-            ${paiement === "sans_frais" ? sql`(current_date + interval '1 year')::date` : null},
+            null, -- 16/12 : plus d'engagement (Essentiel / Pro sans engagement)
             'Fiche créée automatiquement à la réception du paiement Stripe.')
     returning id, jeton`;
   const [p] = await sql<{ email: string | null }[]>`select email from public.prospects where id = ${prospectId}`;

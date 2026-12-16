@@ -11,7 +11,7 @@ export interface Etape { label: string; tone: Tone; qui: "Broise" | "Claude" | "
 /** Dans l'ordre du parcours. « abandonne » et « resilie » sont des sorties, hors parcours. */
 export const etapes: Record<EtapeClient, Etape> = {
   paye: { label: "Payé", tone: "info", qui: "Broise",
-    faire: "La création est payée (ou, avec 0 € de départ, le premier des 12 mois). Valider l'e-mail de bienvenue préparé dans la boîte mail (page Inès) : il contient son lien d'accueil, où il dépose ses photos et ses infos. Photographe ou coach : caler l'appel de lancement (15-20 min, le soir) pour créer avec lui son compte de réservation Cal.com (guide docs/reservation-en-ligne.md) ; il colle ensuite son lien sur sa page d'accueil. La fiche passe seule à « Contenu reçu » quand il les envoie." },
+    faire: "Le premier mois est payé (0 € de création, sans engagement). Valider l'e-mail de bienvenue préparé dans la boîte mail (page Inès) : il contient son lien d'accueil, où il dépose ses photos et ses infos. Photographe ou coach : caler l'appel de lancement (15-20 min, le soir) pour créer avec lui son compte de réservation Cal.com (guide docs/reservation-en-ligne.md) ; il colle ensuite son lien sur sa page d'accueil. La fiche passe seule à « Contenu reçu » quand il les envoie." },
   contenu_demande: { label: "Contenu demandé", tone: "progress", qui: "Le client",
     faire: "Attendre ses photos, son logo et ses infos sur sa page d'accueil (15 jours prévus par les CGV). Relancer gentiment au bout d'une semaine, avec le même lien." },
   contenu_recu: { label: "Contenu reçu", tone: "progress", qui: "Claude",
@@ -25,9 +25,9 @@ export const etapes: Record<EtapeClient, Etape> = {
   domaine_achete: { label: "Domaine acheté", tone: "warning", qui: "Claude",
     faire: "Une fois le domaine actif sur Cloudflare (serveurs DNS recopiés chez OVH), bouton « Mettre en ligne » : Pedro relie le site au domaine et passe la fiche à « En ligne ». Le client doit cliquer sur l'e-mail de vérification de l'AFNIC." },
   en_ligne: { label: "En ligne", tone: "success", qui: "Broise",
-    faire: "Formule avec création : valider la réponse d'Inès qui contient le lien d'abonnement (19 € ou 39 €/mois). Avec 0 € de départ, l'abonnement tourne déjà. Penser à la fiche Google du client." },
+    faire: "L'abonnement tourne depuis la commande (19 € ou 29 €/mois). Pro : créer la fiche Google du client, brancher l'acompte en ligne (paiement Stripe de Cal.com) et noter le bilan mensuel." },
   abonne: { label: "Abonné", tone: "success", qui: "Broise",
-    faire: "Rien d'autre : modifications à la demande (1 ou 2 par mois selon la formule). Demander un avis Google au bout de 2 semaines, sans rien offrir en échange (interdit par Google)." },
+    faire: "Rien d'autre : modifications à la demande (1 par mois en Essentiel, sans limite en Pro, sous 48 h). Demander un avis Google au bout de 2 semaines, sans rien offrir en échange (interdit par Google)." },
   abandonne: { label: "Abandonné", tone: "muted", qui: "Broise",
     faire: "Le client a renoncé avant la mise en ligne. Rien n'a été acheté à son nom si le domaine attendait la validation." },
   resilie: { label: "Résilié", tone: "muted", qui: "Broise",
@@ -40,7 +40,7 @@ export const ordreEtapes: EtapeClient[] = [
 ];
 
 export const formules = { essentiel: "Essentiel", pro: "Pro" } as const;
-export const paiements = { creation: "Création payée", sans_frais: "0 € de départ (12 mois, 1er mois payé)" } as const;
+export const paiements = { creation: "Création payée", sans_frais: "0 € de création, sans engagement (1er mois payé)" } as const;
 
 export interface Client {
   id: string;

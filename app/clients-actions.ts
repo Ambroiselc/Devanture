@@ -24,12 +24,10 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
  */
 async function nouveauClient(supabase: Supabase, prospect: string, formule: string, paiement: string, lancement: boolean,
   email?: string | null): Promise<{ id: string } | { erreur: string }> {
-  // « 0 € de départ » : les 12 mois commencent à la commande (premier mois payé tout de suite, CGV du 29/10).
-  const fin = new Date();
-  fin.setFullYear(fin.getFullYear() + 1);
+  // 16/12 : Essentiel / Pro sans engagement, plus de date de fin d'engagement.
   const { data, error } = await supabase.from("clients").insert({
     prospect_id: prospect, formule, paiement, lancement,
-    fin_engagement: paiement === "sans_frais" ? fin.toISOString().slice(0, 10) : null,
+    fin_engagement: null,
   }).select("id, jeton").single();
   if (error || !data) return { erreur: error?.code === "23505" ? "deja" : "echec" };
 
