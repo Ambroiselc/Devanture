@@ -20,5 +20,11 @@ try {
     if (ecrire) await sql`update public.emails set body = ${corps} where id = ${e.id} and status = 'valide' and sent_at is null`;
     faits++;
   }
+  // La base ne remplit emails.avec_prix que pour les e-mails créés depuis le 16/12 : on le pose ici pour tout le stock
+  // (avec et sans prix), sinon ces e-mails manqueraient dans la comparaison du test.
+  const marques = ecrire ? (await sql`update public.emails e set avec_prix = position(${PREFIXE_LIGNE_PRIX} in e.body) > 0
+    from public.prospects p where p.id = e.prospect_id and e.status = 'valide' and e.sent_at is null and e.relance_de is null
+      and e.is_demo = false and p.category = any(${[...METIERS_INDEPENDANTS]}) and e.avec_prix is null and coalesce(e.body, '') <> ''`).count : 0;
+  console.log(`${marques} e-mails marqués avec_prix.`);
   console.log(`${stock.length} e-mails sans prix en stock, ${cibles.length} du groupe « avec prix », ${faits} ${ecrire ? "modifiés" : "à modifier (essai)"}.`);
 } finally { await sql.end(); }
