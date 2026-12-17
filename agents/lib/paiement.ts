@@ -28,11 +28,14 @@ export const CONDITIONS = "sans frais de création et sans engagement";
 /** 16/12 : ligne ajoutée PAR LE CODE sous le lien de la maquette, dans le premier e-mail et la relance du groupe « avec prix »
  *  (test A/B, groupeAvecPrix). Coco l'accepte telle quelle (agents/lib/coco.ts) : ne la changer qu'ici. Elle doit commencer
  *  par PREFIXE_LIGNE_PRIX (lu par la base, migration 20261216000000, et par relance.ts). */
-export const PREFIXE_LIGNE_PRIX = "Si elle vous plaît, le site complet revient à";
-export const LIGNE_PRIX_INDEPENDANT = `${PREFIXE_LIGNE_PRIX} partir de ${PHRASE_PRIX_ESSENTIEL}, ${CONDITIONS}.`;
+/** 17/12 (Broise : « revient à partir de », formulation bizarre) : « coûte à partir de ». Préfixe raccourci pour reconnaître
+ *  l'ancienne et la nouvelle phrase (migration 20261217000000). */
+export const PREFIXE_LIGNE_PRIX = "Si elle vous plaît, le site complet";
+export const LIGNE_PRIX_INDEPENDANT = `${PREFIXE_LIGNE_PRIX} coûte à partir de ${PHRASE_PRIX_ESSENTIEL}, ${CONDITIONS}.`;
 /** Lignes de prix déjà écrites dans des e-mails pas encore partis (16/12 matin : formule unique à 22 €). Acceptées par Coco. */
 export const LIGNES_PRIX_ANCIENNES = [
   "Si elle vous plaît, le site complet revient à 22 € par mois, sans frais de création et sans engagement.",
+  "Si elle vous plaît, le site complet revient à partir de 19 € par mois, sans frais de création et sans engagement.",
 ];
 
 /** 16/12 (Broise : « 2 types d'e-mails, un avec le prix, un sans ») : test A/B. La moitié des photographes et coachs a le
