@@ -45,5 +45,6 @@ jobs:
           elif head -n1 tests/compteur.txt | grep -qi '^robots-site'; then node agents/retirer-robots-site.ts;
           elif head -n1 tests/compteur.txt | grep -qi '^robots-maquettes'; then node agents/retirer-robots-maquettes.ts "$(head -n1 tests/compteur.txt | awk '{print $2}' | tr -d '\r')";
           elif head -n1 tests/compteur.txt | grep -qi '^entonnoir'; then node agents/diag-entonnoir.ts;
+          elif head -n1 tests/compteur.txt | grep -qi '^phrase-prix'; then node agents/remplacer-ligne-prix.ts $(head -n1 tests/compteur.txt | awk '{print $2}' | tr -d '\r');
           elif head -n1 tests/compteur.txt | grep -qi '^photos-maquettes'; then node agents/photos-maquettes.ts $(head -n1 tests/compteur.txt | awk '{print $2}' | tr -d '\r');
           elif head -n1 tests/compteur.txt | grep -qi '^site'; then node agents/diag-site.ts; else node agents/diag-compteur.ts; fi
