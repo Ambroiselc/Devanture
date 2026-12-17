@@ -1,1 +1,1 @@
-phrase-prix --ecrire
+phrase-prix
