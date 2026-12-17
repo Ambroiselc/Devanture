@@ -1,1 +1,1 @@
-prix-stock
+prix-stock --ecrire
