@@ -443,6 +443,8 @@ async function main() {
     //    (30/11 : au plus PLAFOND_JOUR par jour et par groupe, voir plus bas ; les plus anciennes d'abord, fenêtre de 30 jours), puis les nouveaux le reste. Parmi elles, celles des artisans qui ont ouvert leur maquette passent en premier. Depuis le 30/11,
     //    une place que personne ne peut prendre dans la limite de son plafond reste libre.
     const adressesBoites = boites.map((b) => b.adresse);
+    // 18/12 (Broise : « aucun e-mail ne part avec le prix ») : à score égal, ordre de création (plus updated_at). Ajouter
+    // la phrase de prix au stock (17/12) avait rajeuni ces e-mails, qui passaient tous après ceux du groupe « sans prix ».
     const selection = (relances: boolean, limite: number, groupe?: "artisans" | "independants") => limite <= 0 || (relances && (!relancesPretes || !adressesBoites.length)) ? Promise.resolve([] as AEnvoyer[]) : sql<AEnvoyer[]>`
       select e.id, e.prospect_id, e.subject, e.body, e.with_image, p.email, p.name, p.category, w.slug, w.id as website_id,
              ${relancesPretes ? sql`e.relance_de, o.provider_id as origine_message_id, o.sender as origine_canal`
@@ -476,7 +478,7 @@ async function main() {
           : groupe === "independants" ? sql`and p.category = any(${[...METIERS_INDEPENDANTS]})`
           : groupe === "artisans" ? sql`and not (coalesce(p.category, '') = any(${[...METIERS_INDEPENDANTS]}))` : sql``}
       order by ${relances && groupe === "independants" ? sql`o.sent_at,` // 2/12 : photographes et coachs, premier arrivé premier relancé
-        : relances ? sql`coalesce(w.vues, 0) > 0 desc, o.sent_at,` : sql``} p.score desc nulls last, e.updated_at, e.created_at
+        : relances ? sql`coalesce(w.vues, 0) > 0 desc, o.sent_at,` : sql``} p.score desc nulls last, e.created_at, e.id
       limit ${limite}`;
     // 30/11 (demande de Broise : « étaler un peu plus ») : au plus PLAFOND_JOUR par jour pour chaque groupe — relances
     // des photographes et coachs, relances des artisans, premiers e-mails —, et un quart de ce plafond par vague (sauf le
