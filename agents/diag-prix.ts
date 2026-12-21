@@ -9,8 +9,8 @@ try {
   const envoyes = await sql<{ prospect_id: string; category: string | null; relance: boolean; avec_prix: boolean | null; cree: Date; envoye: Date; updated: Date }[]>`
     select e.prospect_id, p.category, e.relance_de is not null as relance, e.avec_prix, e.created_at as cree, e.sent_at as envoye, e.updated_at as updated
     from public.emails e join public.prospects p on p.id = e.prospect_id
-    where e.sent_at >= timestamptz '2026-12-17 08:00:00+00' and e.is_demo = false order by e.sent_at`;
-  console.log("## Envoyés depuis le 17/12 9 h (heure UTC) : n° | envoi | relance | indep | groupe prix (code) | prix dans le texte | créé le");
+    where e.sent_at >= timestamptz '2026-12-18 16:00:00+00' and e.is_demo = false order by e.sent_at`;
+  console.log("## Envoyés depuis le 18/12 17 h (heure UTC) : n° | envoi | relance | indep | groupe prix (code) | prix dans le texte | créé le");
   envoyes.forEach((e, i) => console.log([i + 1, e.envoye.toISOString().slice(5, 16), e.relance ? "relance" : "1er", indep(e.category) ? "indep" : "artisan",
     groupeAvecPrix(e.prospect_id) ? "AVEC" : "sans", e.avec_prix ? "PRIX" : "-", e.cree.toISOString().slice(5, 16)].join(" | ")));
   const file = await sql<{ prospect_id: string; category: string | null; status: string; avec_prix: boolean | null; cree: Date }[]>`
