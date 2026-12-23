@@ -6,11 +6,13 @@
 //   1. TRI des e-mails reçus (« nouveau ») :
 //      • rattache chaque e-mail au bon prospect (adresse de réponse personnalisée, puis adresse, puis domaine) ;
 //      • réponses automatiques (absence…) et robots : rangés, sans réponse ;
-//      • « STOP » et demandes de désinscription : liste d'opposition, sans réponse (détection codée en dur) ;
+//      • « STOP » et demandes de désinscription : liste d'opposition (détection codée en dur), puis courte confirmation
+//        envoyée seule (23/12, texte fixe) ;
 //      • le reste : Claude Haiku le trie (intéressé, question, pas intéressé…) et rédige une réponse.
 //   2. DÉCISION : la réponse part seule seulement si elle est simple (accusé de réception, « pas intéressé »,
 //      question sur la maquette) ET qu'aucun garde-fou ne bloque : prix, contrat, paiement, appel, plainte,
 //      pièce jointe, expéditeur inconnu, plafond du jour… Sinon elle attend Broise sur la page /boite.
+//      23/12 : un refus définitif reçoit TOUJOURS sa réponse sans relecture (seuls freins : `freinsRefus`, lib/boite.ts).
 //   3. ENVOI des réponses validées (par Broise ou par l'agente), via Resend, entre 8 h et 20 h.
 //
 // Garde-fous : budget IA du mois, liste d'opposition (vérifiée dans le code ET par la base), 3 erreurs de suite.
@@ -20,7 +22,8 @@ import { connecter, fermerTachesInterrompues, type Sql } from "./lib/db.ts";
 import { estIndependant } from "./lib/cible.ts";
 import { http, sleep, SIMULATION } from "./lib/http.ts";
 import {
-  adresseReponse, demandeStop, expediteurMachine, refusClair, objetReponse, prospectDepuisAdresse, sansCitation, sujetsSensibles,
+  adresseReponse, boutonDesabonner, demandeStop, expediteurMachine, freinsRefus, objetReponse, prospectDepuisAdresse, refusClair,
+  REPONSE_REFUS, reponseStop, sansCitation, sujetsSensibles,
 } from "./lib/boite.ts";
 import { assemblerReponse, MODELE, traiterMessage, type Categorie } from "./lib/redaction-reponse.ts";
 import { phrasesTropLongues } from "./lib/style.ts";
@@ -219,6 +222,48 @@ async function rattraperInterets(sql: Sql): Promise<number> {
   return n;
 }
 
+/** Défauts de forme d'une réponse de l'IA. */
+function defautsTexte(reponse: string): string[] {
+  const d: string[] = [];
+  if (phrasesTropLongues(reponse).length) d.push("phrases trop longues à reprendre");
+  if (reponse.includes("[LIEN DE LA MAQUETTE]")) d.push("lien de la maquette à coller à la place de [LIEN DE LA MAQUETTE]");
+  if (/\bAmbroise\b/.test(reponse.split("Bien cordialement")[0])) d.push("parle d'Ambroise à la troisième personne");
+  return d;
+}
+/** Défauts d'une réponse à un refus : la forme, plus tout sujet sensible (prix, contrat, appel…). */
+const defautsReponse = (reponse: string) => [...defautsTexte(reponse), ...sujetsSensibles(reponse)];
+
+const signaturePour = (signature: string, metier: string | null | undefined) =>
+  estIndependant(metier) ? signature.replace(/sites web pour les artisans\b/, "sites web pour les indépendants et les artisans") : signature;
+
+/**
+ * 23/12 (décision de Broise) : confirmation courte d'un STOP, envoyée sans relecture (texte fixe, sans IA). À appeler APRÈS
+ * avoir rangé le message reçu en « stop » : la base ne laisse passer que la réponse à ce message (migration
+ * 20261223000000_reponse_stop_auto.sql). Une seule par prospect. Une erreur ici ne remet jamais en cause le retrait.
+ */
+async function confirmerStop(sql: Sql, taskId: string, r: Reglages, m: Recu, p: Prospect | null, threadId: string, emailId: string | null, signature: string) {
+  if (!p || !m.from_email || m.auto_submitted || expediteurMachine(m.from_email)) return;
+  if (boutonDesabonner(m.subject ?? "", m.body_text ?? "", m.in_reply_to)) return;
+  try {
+    const [deja] = await sql`select 1 from public.mailbox_messages where direction = 'sortant' and category = 'stop' and prospect_id = ${p.id} limit 1`;
+    if (deja) return;
+    const raisons = freinsRefus({ connu: true, statut: p.status, objet: m.subject ?? "", message: sansCitation(m.body_text ?? ""), definitif: true });
+    if (!r.auto_reply_enabled) raisons.push("réponses automatiques coupées");
+    const seule = raisons.length === 0;
+    await sql`insert into public.mailbox_messages
+                (direction, thread_id, prospect_id, email_id, reply_to_id, to_email, subject, body_text,
+                 status, review_reason, sent_by, category, is_demo)
+              values ('sortant', ${threadId}, ${p.id}, ${emailId}, ${m.id}, ${m.from_email}, ${objetReponse(m.subject ?? "")},
+                      ${assemblerReponse(reponseStop(Boolean(emailId)), signaturePour(signature, p.category))},
+                      ${seule ? "valide" : "a_valider"}, ${seule ? null : `STOP : ${raisons.join(" · ")}`},
+                      ${seule ? "agent" : null}, 'stop', ${SIMULATION})`;
+    if (seule) bilan.auto_envoyees++;
+    else bilan.a_valider++;
+  } catch (err) {
+    await journal(sql, taskId, "warning", `${p.name} : bien retiré, mais confirmation du STOP impossible (${(err as Error).message}).`);
+  }
+}
+
 async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
   const recus = await sql<Recu[]>`
     select id, from_email, from_name, to_email, subject, body_text, message_id, in_reply_to, references_ids, attachments,
@@ -291,6 +336,7 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
                   summary = 'Demande à ne plus être contacté : ajouté à la liste d''opposition.' where id = ${m.id}`;
         bilan.stop++;
         await journal(sql, taskId, "info", `${nomAffiche} : STOP, ajouté à la liste d'opposition.`);
+        await confirmerStop(sql, taskId, r, m, p, threadId, envoi?.id ?? null, signature);
         continue;
       }
 
@@ -346,6 +392,7 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
         t.aSignaler = [t.aSignaler, `Refus reconnu (« ${message.slice(0, 60)} ») alors que l'agente avait rangé le message en « ${t.categorie.replace("_", " ")} » : vérifie la réponse.`]
           .filter(Boolean).join(" ");
         t.categorie = "pas_interesse";
+        t.definitif = false;
       }
 
       // Effets sur le prospect.
@@ -366,6 +413,16 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
         bilan.stop++;
       }
 
+      // 23/12 : refus définitif d'un prospect connu → la réponse part toujours, sans relecture. Si celle de l'IA manque
+      // ou enfreint une règle (prix, phrase trop longue, question qui relance…), le texte de secours la remplace.
+      const freins = t.categorie === "pas_interesse"
+        ? freinsRefus({ connu: Boolean(p), statut: p?.status ?? null, objet: m.subject ?? "", message, definitif: t.definitif })
+        : null;
+      if (freins?.length === 0 && (!t.repondre || /\?/.test(t.reponse) || defautsReponse(t.reponse).length)) {
+        t.repondre = true;
+        t.reponse = REPONSE_REFUS;
+      }
+
       const oppose = m.from_email
         ? (await sql<{ o: boolean }[]>`select public.is_opposed(${m.from_email}) as o`)[0].o
         : true;
@@ -380,34 +437,39 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
                   review_reason = ${t.aSignaler} where id = ${m.id}`;
         if (statut === "ignore") bilan.ignores++;
         else if (statut === "a_traiter") bilan.a_traiter++;
+        if (t.categorie === "stop") {
+          if (p) await retirerProspect(sql, p.id, p.name); // comme un STOP reconnu par le code : maquette retirée aussi
+          await confirmerStop(sql, taskId, r, m, p, threadId, envoi?.id ?? null, signature);
+        }
         continue;
       }
 
       // d) Décision : part seule, ou attend Broise ?
       const raisons: string[] = [];
       if (!r.auto_reply_enabled) raisons.push("réponses automatiques coupées");
-      if (!AUTONOMES.includes(t.categorie)) raisons.push(t.categorie === "interesse" ? "artisan intéressé : à toi de conclure" : `catégorie « ${t.categorie.replace("_", " ")} »`);
-      if (!t.simple) raisons.push("l'agente préfère ta relecture");
-      const sensibles = sujetsSensibles(m.subject, message, t.reponse);
-      if (sensibles.length) raisons.push(`sujet sensible : ${sensibles.join(", ")}`);
-      if (phrasesTropLongues(t.reponse).length) raisons.push("phrases trop longues à reprendre");
-      if (t.reponse.includes("[LIEN DE LA MAQUETTE]")) raisons.push("lien de la maquette à coller à la place de [LIEN DE LA MAQUETTE]");
-      if (/\bAmbroise\b/.test(t.reponse.split("Bien cordialement")[0])) raisons.push("parle d'Ambroise à la troisième personne");
-      if (!p) raisons.push("expéditeur inconnu");
-      // 26/11 : nouvelle cible (photographes, coachs). L'offre n'est pas encore adaptée (réservation en ligne) :
-      // Inès prépare la réponse, Broise la relit toujours.
-      if (estIndependant(p?.category)) raisons.push("nouvelle cible (photographe ou coach) : à relire");
-      if ((m.attachments ?? []).length) raisons.push("pièce jointe");
-      if (t.aSignaler) raisons.push(t.aSignaler);
-      const [{ aujourdhui }] = await sql<{ aujourdhui: number }[]>`
-        select count(*)::int as aujourdhui from public.mailbox_messages
-        where direction = 'sortant' and sent_by = 'agent' and status in ('valide', 'envoye')
-          and created_at >= (date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')`;
-      if (aujourdhui >= r.auto_reply_max_per_day) raisons.push("plafond du jour des réponses automatiques atteint");
-      const [{ dansLeFil }] = await sql<{ dansLeFil: number }[]>`
-        select count(*)::int as "dansLeFil" from public.mailbox_messages
-        where direction = 'sortant' and sent_by = 'agent' and thread_id = ${threadId} and status in ('valide', 'envoye')`;
-      if (dansLeFil >= MAX_AUTO_PAR_FIL) raisons.push("déjà 2 réponses automatiques dans cette conversation");
+      if (freins) raisons.push(...freins);
+      if (!freins) {
+        if (!AUTONOMES.includes(t.categorie)) raisons.push(t.categorie === "interesse" ? "artisan intéressé : à toi de conclure" : `catégorie « ${t.categorie.replace("_", " ")} »`);
+        if (!t.simple) raisons.push("l'agente préfère ta relecture");
+        const sensibles = sujetsSensibles(m.subject, message, t.reponse);
+        if (sensibles.length) raisons.push(`sujet sensible : ${sensibles.join(", ")}`);
+        raisons.push(...defautsTexte(t.reponse));
+        if (!p) raisons.push("expéditeur inconnu");
+        // 26/11 : nouvelle cible (photographes, coachs). L'offre n'est pas encore adaptée (réservation en ligne) :
+        // Inès prépare la réponse, Broise la relit toujours.
+        if (estIndependant(p?.category)) raisons.push("nouvelle cible (photographe ou coach) : à relire");
+        if ((m.attachments ?? []).length) raisons.push("pièce jointe");
+        if (t.aSignaler) raisons.push(t.aSignaler);
+        const [{ aujourdhui }] = await sql<{ aujourdhui: number }[]>`
+          select count(*)::int as aujourdhui from public.mailbox_messages
+          where direction = 'sortant' and sent_by = 'agent' and status in ('valide', 'envoye')
+            and created_at >= (date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')`;
+        if (aujourdhui >= r.auto_reply_max_per_day) raisons.push("plafond du jour des réponses automatiques atteint");
+        const [{ dansLeFil }] = await sql<{ dansLeFil: number }[]>`
+          select count(*)::int as "dansLeFil" from public.mailbox_messages
+          where direction = 'sortant' and sent_by = 'agent' and thread_id = ${threadId} and status in ('valide', 'envoye')`;
+        if (dansLeFil >= MAX_AUTO_PAR_FIL) raisons.push("déjà 2 réponses automatiques dans cette conversation");
+      }
 
       const seule = raisons.length === 0;
       await sql.begin(async (tx) => {
@@ -415,7 +477,7 @@ async function trier(sql: Sql, taskId: string, r: Reglages): Promise<void> {
                    (direction, thread_id, prospect_id, email_id, reply_to_id, to_email, subject, body_text,
                     status, review_reason, sent_by, category, is_demo)
                  values ('sortant', ${threadId}, ${p?.id ?? null}, ${envoi?.id ?? null}, ${m.id}, ${m.from_email},
-                         ${objetReponse(m.subject)}, ${assemblerReponse(t.reponse, estIndependant(p?.category) ? signature.replace(/sites web pour les artisans\b/, "sites web pour les indépendants et les artisans") : signature)},
+                         ${objetReponse(m.subject)}, ${assemblerReponse(t.reponse, signaturePour(signature, p?.category))},
                          ${seule ? "valide" : "a_valider"}, ${seule ? null : raisons.join(" · ")},
                          ${seule ? "agent" : null}, ${t.categorie}, ${SIMULATION})`;
         await tx`update public.mailbox_messages set status = 'traite', category = ${t.categorie}, summary = ${t.resume},
@@ -481,7 +543,7 @@ async function envoyer(sql: Sql, taskId: string): Promise<void> {
     category: string | null; name: string | null; recu_texte: string | null; recu_de: string | null; recu_date: Date | null;
     recu_message_id: string | null; recu_references: string | null; confirmation_stop: boolean | null }[]>`
     select s.id, s.prospect_id, s.to_email, s.subject, s.body_text, s.category, p.name,
-           (s.sent_by = 'broise' and r.category = 'stop' and lower(r.from_email) = lower(s.to_email)
+           ((s.sent_by = 'broise' or s.sent_by = 'agent' and s.category = 'stop') and r.category = 'stop' and lower(r.from_email) = lower(s.to_email)
             and r.created_at > now() - interval '7 days') as confirmation_stop,
            r.body_text as recu_texte, r.from_email as recu_de, coalesce(r.received_at, r.created_at) as recu_date,
            r.message_id as recu_message_id, r.references_ids as recu_references
@@ -497,7 +559,7 @@ async function envoyer(sql: Sql, taskId: string): Promise<void> {
     const qui = m.name ?? m.to_email;
     try {
       const [{ oppose }] = await sql<{ oppose: boolean }[]>`select public.is_opposed(${m.to_email}) as oppose`;
-      // 27/11 : seule exception, la réponse écrite par Broise pour confirmer une demande d'arrêt (même règle que la base).
+      // 27/11 : seule exception, la réponse qui confirme une demande d'arrêt, écrite par Broise ou (23/12) par Inès (même règle que la base).
       if (oppose && !m.confirmation_stop) {
         await sql`update public.mailbox_messages set status = 'erreur', error_message = 'Adresse sur la liste d''opposition.' where id = ${m.id}`;
         continue;

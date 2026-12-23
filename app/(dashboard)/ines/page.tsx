@@ -286,8 +286,8 @@ export default async function InesPage({ searchParams }: {
 
           <Panel title="Ce qu'elle fait seule">
             <ul className="space-y-2 px-4 py-4 text-sm sm:px-5">
-              <li><span className="font-medium">Seule :</span> range les absences et le spam ; met les « STOP » sur la liste d&apos;opposition ; répond aux questions simples sur la maquette et aux « pas intéressé » (puis ne les recontacte plus).</li>
-              <li><span className="font-medium">Avec toi :</span> tout ce qui parle de prix, contrat, paiement, appel ou rendez-vous ; les prospects intéressés ; les expéditeurs inconnus ; les pièces jointes ; au-delà de 2 réponses dans une même conversation ou de {settings.auto_reply_max_per_day ?? 20} par jour.</li>
+              <li><span className="font-medium">Seule :</span> range les absences et le spam ; répond à tous les refus définitifs (« non merci », « pas intéressé »), photographes et coachs compris ; met les « STOP » sur la liste d&apos;opposition, retire leur maquette et leur confirme en deux phrases ; répond aux questions simples des artisans sur la maquette.</li>
+              <li><span className="font-medium">Avec toi :</span> les refus qui laissent une porte ouverte (« pas pour l&apos;instant ») ou d&apos;un prospect qui s&apos;était dit intéressé ; les plaintes ; tout ce qui parle de prix, contrat, paiement, appel ou rendez-vous ; les prospects intéressés ; les expéditeurs inconnus ; les pièces jointes ; au-delà de 2 réponses dans une même conversation ou de {settings.auto_reply_max_per_day ?? 20} par jour.</li>
               <li><span className="font-medium">Envoi :</span> entre 8 h et 20 h, depuis ton adresse Devanture ; son message est cité sous la réponse.</li>
             </ul>
           </Panel>

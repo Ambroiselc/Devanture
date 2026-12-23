@@ -81,6 +81,53 @@ export function sujetsSensibles(...textes: string[]): string[] {
   return SENSIBLES.filter(([re]) => re.test(tout)).map(([, nom]) => nom);
 }
 
+/** « D'où tenez-vous mon adresse ? » : il faut une vraie réponse (RGPD), pas un simple accusé de réception. */
+const ORIGINE_ADRESSE = /(^|[^\p{L}])(o[ùu]|comment|qui)(?!\p{L}).{0,40}(?<!\p{L})(eu|obtenu|trouv[ée]e?|r[ée]cup[ée]r[ée]e?|tenez|donn[ée]e?|avez)(?!\p{L}).{0,30}(adresse|mail|coordonn[ée]es|contact)/iu;
+
+/**
+ * 23/12 (décision de Broise : « automatise complètement les réponses à ceux qui ne sont pas intéressés ou disent Stop,
+ * juste ceux qui ne pourront pas être clients ») : raisons de NE PAS répondre seule à un refus ou à un STOP.
+ * Liste vide = la réponse part sans relecture. Les autres garde-fous (mots « prix », « appel », pièce jointe, nouvelle cible,
+ * plafond du jour) ne comptent pas ici : le prospect est perdu, et son adresse passe en opposition juste après.
+ */
+export function freinsRefus(r: {
+  connu: boolean;
+  /** Statut de la fiche AVANT ce message. */
+  statut: string | null;
+  objet: string;
+  /** Le message reçu, sans la citation. */
+  message: string;
+  /** Refus sans porte ouverte (toujours vrai pour un STOP). */
+  definitif: boolean;
+}): string[] {
+  const raisons: string[] = [];
+  if (!r.connu) raisons.push("expéditeur inconnu");
+  if (r.statut === "client") raisons.push("c'est un client");
+  if (r.statut === "interesse") raisons.push("il s'était dit intéressé : à toi de voir");
+  if (!r.definitif) raisons.push("refus pas définitif : il pourrait encore devenir client");
+  if (sujetsSensibles(r.objet, r.message).includes("juridique ou plainte")) raisons.push("juridique ou plainte");
+  if (ORIGINE_ADRESSE.test(r.message)) raisons.push("demande d'où vient son adresse");
+  return raisons;
+}
+
+/**
+ * Bouton « Se désabonner » de la messagerie (en-tête List-Unsubscribe) : e-mail neuf, objet « STOP », vide ou écrit par
+ * la messagerie. La personne n'a rien écrit : on la retire sans lui renvoyer d'e-mail.
+ */
+export function boutonDesabonner(objet: string, texte: string, repondA: string | null): boolean {
+  if (repondA || !/^\s*stop\s*$/i.test(objet)) return false;
+  return !texte.trim() || /automatically generated|g[ée]n[ée]r[ée] automatiquement/i.test(texte);
+}
+
+/** Réponse de secours à un refus, quand celle de l'IA manque ou ne respecte pas les règles. */
+export const REPONSE_REFUS =
+  "Bonjour,\n\nMerci d'avoir pris le temps de me répondre. C'est bien noté, je ne vous recontacterai pas.\n\nBonne continuation à vous.";
+
+/** Confirmation d'un STOP : texte fixe, sans IA. */
+export function reponseStop(avecMaquette: boolean): string {
+  return `Bonjour,\n\nC'est noté, je ne vous écrirai plus.${avecMaquette ? " La maquette que j'avais préparée n'est plus en ligne." : ""}\n\nDésolé pour le dérangement.`;
+}
+
 /** Adresses d'expéditeurs qui ne sont pas des personnes (on ne leur répond jamais). */
 export function expediteurMachine(adresse: string): boolean {
   if (/^(no-?reply|ne-?pas-?repondre|mailer-daemon|postmaster|bounce|notifications?|alerts?)[@+.-]/i.test(adresse)) return true;
