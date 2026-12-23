@@ -154,6 +154,11 @@
   et prépare les autres (prix, contrat, paiement, appel, intéressés, inconnus, pièces jointes → garde-fous
   `agents/lib/boite.ts`) ; envoi via Resend 8 h – 20 h. Adresse de réponse par prospect : `ambroise+p-<id>@…`
   (`adresseReponse`, aussi utilisée par Valérie). Nettoyage : `public.nettoyer_boite()`.
+  23/12 (décision de Broise : « automatise complètement les réponses à ceux qui ne sont pas intéressés ou disent Stop ») : un refus
+  DÉFINITIF (champ `definitif` de l'IA) part toujours sans relecture, photographes et coachs compris ; seuls freins : `freinsRefus`
+  (agents/lib/boite.ts : inconnu, client, s'était dit intéressé, porte ouverte, plainte / RGPD, « d'où vient mon adresse ») ; réponse de l'IA
+  manquante ou hors règles → `REPONSE_REFUS`. STOP : confirmation à texte fixe envoyée seule (`confirmerStop`, une par prospect,
+  jamais pour un simple clic « Se désabonner » ; migration 20261223000000_reponse_stop_auto.sql). Tests : `node agents/test-refus.ts`.
   Contacts de chauffe (3/11, migration 20261103000000_contacts_chauffe.sql) : `agent_settings.contacts_chauffe` (ligne `boite`,
   champ sur /ines) ; leurs messages → catégorie `chauffe`, statut `ignore`, sans prospect, sans IA ; exclus des comptes de réponses
   (Coco, bilan, relances). Colombe (fiche de test « Colombe Carrelage & Crédences », écartée) est le premier.

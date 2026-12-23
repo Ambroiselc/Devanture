@@ -140,7 +140,8 @@ function haikuBoite(d: { message_recu: string }) {
         : ["question", true, "Bonjour,\n\nLa maquette s'ouvre avec le lien de mon premier message, sur ordinateur comme sur téléphone. (réponse fictive)"];
   return json({
     content: [{ type: "tool_use", name: "traiter_message", input: {
-      categorie, resume: `Résumé fictif : ${categorie}.`, repondre: true, reponse, simple, a_signaler: "" } }],
+      categorie, resume: `Résumé fictif : ${categorie}.`, repondre: true, reponse, simple, a_signaler: "",
+      definitif: categorie === "pas_interesse" && !m.includes("pour l'instant") } }],
     usage: { input_tokens: 1200, output_tokens: 180 },
   });
 }

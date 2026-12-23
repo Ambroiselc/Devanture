@@ -22,14 +22,16 @@ Deux pages dans le tableau de bord (27/10) :
 | Message reçu | Ce qui se passe |
 |---|---|
 | Absence, réponse automatique, robot | Rangé, sans réponse (aucune dépense d'IA). |
-| « STOP », « ne plus me contacter » | Liste d'opposition tout de suite, sans réponse (détecté par le code, sans IA). |
-| « Pas intéressé » | Courte réponse de prise en compte, envoyée seule, puis liste d'opposition (raison « refus »). |
+| « STOP », « ne plus me contacter » | Liste d'opposition tout de suite, maquette retirée (détecté par le code, sans IA), puis une courte confirmation envoyée seule (texte fixe, une seule fois ; rien si la personne a juste cliqué « Se désabonner »). |
+| Refus définitif (« non merci », « pas intéressé »), photographes et coachs compris | Courte réponse de prise en compte, **toujours envoyée seule** (23/12), puis liste d'opposition (raison « refus »). |
+| Refus avec une porte ouverte (« pas pour l'instant », « trop cher »), d'un prospect qui s'était dit intéressé ou d'un client, plainte, « d'où avez-vous mon adresse ? » | Réponse **préparée**, elle attend ta validation sur /ines. |
 | Question simple sur la maquette | Réponse envoyée seule. |
 | Artisan intéressé, prix, contrat, paiement, appel, rendez-vous, plainte, pièce jointe, expéditeur inconnu | Réponse **préparée**, elle attend ta validation sur /ines. |
 
 Garde-fous codés en dur (l'IA ne peut pas les contourner) : mots sensibles (prix, €, contrat, paiement,
 appel…), au plus 2 réponses seules par conversation, plafond par jour (20 par défaut, réglable), liste
 d'opposition vérifiée par le code **et** par la base, budget IA du mois, arrêt après 3 erreurs de suite.
+Les refus définitifs et les STOP ne comptent ni les mots sensibles ni les plafonds (`freinsRefus`, `agents/lib/boite.ts`).
 L'interrupteur « Répondre seule aux messages simples » (page /ines) fait tout passer par toi.
 
 Chaque e-mail de Valérie part maintenant avec une adresse de réponse propre au prospect

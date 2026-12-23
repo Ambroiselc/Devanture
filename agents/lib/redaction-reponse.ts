@@ -37,6 +37,8 @@ export interface Traitement {
   /** L'IA estime-t-elle la réponse assez simple pour partir sans relecture ? (le code vérifie aussi) */
   simple: boolean;
   aSignaler: string | null;
+  /** « pas_interesse » seulement : refus net, sans porte ouverte (23/12 : la réponse part alors sans relecture). */
+  definitif: boolean;
   tokensEntree: number;
   tokensSortie: number;
   coutEur: number;
@@ -81,6 +83,7 @@ ${OFFRE}1. categorie :
    Si repondre est false, mets une chaîne vide.
 5. simple : true SEULEMENT si la réponse est un simple accusé de réception, un remerciement, une réponse à « pas intéressé », ou une réponse factuelle sur la maquette (comment la voir, ce qu'elle contient) SANS parler de prix, de contrat, de paiement, de délai, d'appel ou d'engagement. Dans le doute : false.
 6. a_signaler : une phrase pour Ambroise si quelque chose mérite son attention (colère, menace, demande urgente, pièce jointe, client mécontent), sinon une chaîne vide.
+7. definitif : utile seulement pour « pas_interesse ». true si le refus est net : cette personne ne deviendra pas cliente (« non merci », « pas intéressé », « j'ai déjà un site »). false si elle laisse une porte ouverte (« pas pour l'instant », « peut-être plus tard », « trop cher pour moi », « recontactez-moi en mars »), pose une question ou demande quelque chose. Dans le doute, ou pour toute autre catégorie : false.
 
 Ton face à un problème (lien qui ne s'ouvre pas, page qui ne s'affiche pas, e-mail mal reçu) :
    - Ne laisse JAMAIS entendre que c'est de sa faute ou celle de son matériel. Pas de question sur son téléphone, son ordinateur, son navigateur ou sa connexion.
@@ -106,8 +109,9 @@ const OUTIL = {
       reponse: { type: "string" },
       simple: { type: "boolean" },
       a_signaler: { type: "string" },
+      definitif: { type: "boolean" },
     },
-    required: ["categorie", "resume", "repondre", "reponse", "simple", "a_signaler"],
+    required: ["categorie", "resume", "repondre", "reponse", "simple", "a_signaler", "definitif"],
   },
 };
 
@@ -172,6 +176,7 @@ export async function traiterMessage(c: Contexte, consignes: string | null): Pro
     repondre,
     reponse: repondre ? reponse : "",
     simple: s.simple === true,
+    definitif: categorie === "pas_interesse" && s.definitif === true,
     aSignaler: String(s.a_signaler ?? "").trim().slice(0, 300) || null,
     tokensEntree: input_tokens,
     tokensSortie: output_tokens,

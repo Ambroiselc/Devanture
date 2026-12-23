@@ -40,6 +40,7 @@ d'attribution — contact@devanture.fr. Pas de DPO (non obligatoire à cette tai
   Elle ne répond seule qu'aux messages simples ; prix, contrat, paiement, appel, plainte, pièce jointe ou expéditeur
   inconnu attendent la validation du responsable.
 - « STOP », « ne plus me contacter » : détectés par le code (sans IA) et ajoutés le jour même à la liste d'opposition ;
+  un seul e-mail de confirmation du retrait est envoyé (depuis le 23/12/2026), puis plus rien ;
   « pas intéressé » : ajouté aussi (raison « refus »), après une courte réponse de prise en compte.
 - Durée : messages des personnes opposées effacés 7 jours après l'opposition ; réponses automatiques et spam après
   30 jours ; le reste 3 ans (5 ans pour les clients), par le nettoyage quotidien (`public.nettoyer_boite()`).
